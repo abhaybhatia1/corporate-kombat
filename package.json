@@ -1,12 +1,12 @@
 {
-  "name": "romantic-love-letter-website",
+  "name": "corporate-kombat",
   "version": "1.0.0",
-  "description": "A stunning, interactive romantic website & digital love letter dedicated to my girlfriend",
+  "description": "CORPORATE KOMBAT: OFFICE MEIN DANGAL - 3D Indian Corporate Fighting Game",
   "type": "module",
   "scripts": {
-    "dev": "vite --host --port 5173",
+    "dev": "vite --host --port 5180",
     "build": "vite build",
-    "preview": "vite preview --port 5173"
+    "preview": "vite preview --port 5180"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^6.3.0",
