@@ -53,7 +53,6 @@ class VoiceSystem {
   getVoiceForCharacter(characterKey) {
     const config = CHARACTER_DIALOGUES[characterKey]?.voiceConfig || {};
     const gender = config.gender || 'male';
-    const accent = config.accent || 'hi-IN';
 
     if (!this.voices || this.voices.length === 0) {
       if ('speechSynthesis' in window) {
@@ -61,37 +60,48 @@ class VoiceSystem {
       }
     }
 
-    // 1. Look for matching language/accent first (e.g. hi-IN or en-IN)
-    let matched = this.voices.filter(v => v.lang.includes('hi') || v.lang.includes('IN'));
+    // Helper to identify Indian English / Hindi voice
+    const isIndian = (v) => {
+      const lang = (v.lang || '').toLowerCase();
+      const name = (v.name || '').toLowerCase();
+      return lang.includes('-in') || lang.includes('_in') || lang.startsWith('hi') ||
+             name.includes('india') || name.includes('hindi') || name.includes('ravi') ||
+             name.includes('heera') || name.includes('kalpana') || name.includes('hemant') ||
+             name.includes('neerja') || name.includes('veena') || name.includes('rishi') ||
+             name.includes('lekha') || name.includes('sangeeta') || name.includes('kavya') ||
+             name.includes('prabhat');
+    };
 
-    if (gender === 'female') {
-      const femaleMatch = matched.find(v => 
-        v.name.toLowerCase().includes('female') || 
-        v.name.toLowerCase().includes('zira') || 
-        v.name.toLowerCase().includes('heera') || 
-        v.name.toLowerCase().includes('neerja') ||
-        v.name.toLowerCase().includes('veena')
-      );
-      if (femaleMatch) return femaleMatch;
-    } else {
-      const maleMatch = matched.find(v => 
-        v.name.toLowerCase().includes('male') || 
-        v.name.toLowerCase().includes('david') || 
-        v.name.toLowerCase().includes('prabhat') || 
-        v.name.toLowerCase().includes('ravi')
-      );
-      if (maleMatch) return maleMatch;
+    const indianVoices = (this.voices || []).filter(isIndian);
+
+    if (indianVoices.length > 0) {
+      if (gender === 'female') {
+        const female = indianVoices.find(v => {
+          const n = v.name.toLowerCase();
+          return n.includes('female') || n.includes('heera') || n.includes('kalpana') ||
+                 n.includes('neerja') || n.includes('veena') || n.includes('lekha') ||
+                 n.includes('sangeeta') || n.includes('kavya');
+        });
+        if (female) return female;
+      } else {
+        const male = indianVoices.find(v => {
+          const n = v.name.toLowerCase();
+          return n.includes('male') || n.includes('ravi') || n.includes('hemant') ||
+                 n.includes('prabhat') || n.includes('rishi');
+        });
+        if (male) return male;
+      }
+      return indianVoices[0];
     }
 
-    if (matched.length > 0) return matched[0];
+    // Fallback: If no Indian voice is explicitly named, try any voice matching 'hi' or 'in'
+    const fallbackIn = (this.voices || []).find(v => {
+      const l = (v.lang || '').toLowerCase();
+      return l.includes('in') || l.includes('hi');
+    });
+    if (fallbackIn) return fallbackIn;
 
-    // 2. Fallback to English general voices
-    const enVoices = this.voices.filter(v => v.lang.startsWith('en'));
-    if (gender === 'female') {
-      const f = enVoices.find(v => v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('zira') || v.name.toLowerCase().includes('susan'));
-      if (f) return f;
-    }
-    return enVoices[0] || this.voices[0] || null;
+    return this.voices?.[0] || null;
   }
 
   /**
@@ -103,10 +113,6 @@ class VoiceSystem {
    */
   speak(characterKey, line, priority = 1, onEnd = null) {
     if (this.isMuted) {
-      if (this.subtitleCallback) {
-        const charName = CHARACTER_DIALOGUES[characterKey]?.name || characterKey;
-        this.subtitleCallback(charName, line);
-      }
       if (onEnd) onEnd();
       return;
     }
@@ -119,13 +125,7 @@ class VoiceSystem {
     this.lastSpokenTime[characterKey] = now;
 
     const charData = CHARACTER_DIALOGUES[characterKey];
-    const charName = charData?.name || characterKey;
-    const config = charData?.voiceConfig || { pitch: 1.0, rate: 1.0 };
-
-    // Emit subtitle to UI HUD
-    if (this.subtitleCallback) {
-      this.subtitleCallback(charName, line, characterKey);
-    }
+    const config = charData?.voiceConfig || { pitch: 1.0, rate: 1.0, accent: 'hi-IN' };
 
     if (!('speechSynthesis' in window)) {
       this.fallbackProceduralVocal(config.pitch, priority);
@@ -140,6 +140,8 @@ class VoiceSystem {
 
       const utterance = new SpeechSynthesisUtterance(line);
       utterance.voice = this.getVoiceForCharacter(characterKey);
+      // Explicitly set Indian English / Hindi accent locale
+      utterance.lang = config.accent || 'hi-IN';
       utterance.pitch = config.pitch || 1.0;
       utterance.rate = config.rate || 1.0;
       utterance.volume = this.volume;
@@ -150,17 +152,12 @@ class VoiceSystem {
       };
 
       utterance.onerror = (e) => {
-        // Fallback procedural voice if blocked by browser policy
-        this.fallbackProceduralVocal(config.pitch, priority);
         if (onEnd) onEnd();
       };
 
       this.currentSpeaker = characterKey;
-      // Play procedural formant accent immediately so there is zero delay in audible audio
-      this.fallbackProceduralVocal(config.pitch, priority);
       window.speechSynthesis.speak(utterance);
     } catch (e) {
-      this.fallbackProceduralVocal(config.pitch, priority);
       if (onEnd) onEnd();
     }
   }
@@ -180,22 +177,7 @@ class VoiceSystem {
 
   speakCrowd() {
     if (this.isMuted) return;
-    const line = CROWD_CHEERS[Math.floor(Math.random() * CROWD_CHEERS.length)];
     soundFX.playCrowdCheer();
-    if (this.subtitleCallback) {
-      this.subtitleCallback("Cheering Colleagues", line, "crowd");
-    }
-
-    // Light synthetic vocal shout
-    if ('speechSynthesis' in window && Math.random() < 0.4) {
-      try {
-        const u = new SpeechSynthesisUtterance(line);
-        u.pitch = 1.3;
-        u.rate = 1.25;
-        u.volume = 0.5 * this.volume;
-        window.speechSynthesis.speak(u);
-      } catch (e) {}
-    }
   }
 
   // Procedural formant synthesizer for rich vocal shouts

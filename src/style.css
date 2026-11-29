@@ -755,6 +755,11 @@ body, html {
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.slack-war-room-ticker.ticker-elevated,
+.hud-overlay:has(#mobile-controls:not(.hidden)) .slack-war-room-ticker {
+  bottom: 145px !important;
+}
+
 .slack-war-room-ticker.ticker-alert {
   border-color: #facc15;
   background: rgba(30, 27, 75, 0.96);
@@ -945,51 +950,10 @@ body, html {
   z-index: 55;
 }
 
-.arcade-impact-popup {
-  position: absolute;
-  font-family: 'Teko', sans-serif;
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  background: rgba(15, 23, 42, 0.88);
-  border: 2px solid #f59e0b;
-  border-radius: 8px;
-  padding: 4px 12px;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.7);
-  animation: impactFloat 0.75s ease-out forwards;
-  pointer-events: none;
-  white-space: nowrap;
-}
-
-@keyframes impactFloat {
-  0% { transform: scale(0.4) translateY(10px) rotate(-4deg); opacity: 0; }
-  25% { transform: scale(1.15) translateY(-10px) rotate(2deg); opacity: 1; }
-  60% { transform: scale(1.0) translateY(-25px) rotate(0deg); opacity: 0.95; }
-  100% { transform: scale(0.9) translateY(-45px) rotate(3deg); opacity: 0; }
-}
-
-/* --- Dynamic Comic Speech Bubbles --- */
-.speech-bubbles-layer {
-  position: absolute;
-  top: 90px;
-  left: 20px;
-  right: 20px;
-  display: flex;
-  justify-content: space-between;
-  pointer-events: none;
-  z-index: 50;
-}
-
+.arcade-impact-popup,
+.speech-bubbles-layer,
 .speech-bubble {
-  max-width: 320px;
-  background: rgba(15, 23, 42, 0.94);
-  backdrop-filter: blur(8px);
-  border: 2px solid #38bdf8;
-  border-radius: 12px;
-  padding: 10px 16px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
-  pointer-events: none;
+  display: none !important;
 }
 
 .bubble-p1 {
@@ -1901,16 +1865,13 @@ body, html {
   }
 
   .hud-bottom-controls {
-    top: 56px;
-    right: auto;
-    left: 50%;
-    transform: translateX(-50%);
-    gap: 6px;
+    display: none !important;
   }
 
-  .hud-btn {
-    font-size: 10px;
-    padding: 3px 8px;
+  .slack-war-room-ticker {
+    bottom: 145px !important;
+    width: 92%;
+    padding: 4px 10px;
   }
 }
 
@@ -2074,9 +2035,13 @@ body, html {
     height: 8px;
   }
 
-  /* Slack Ticker on Mobile (Positioned above virtual thumb buttons) */
+  /* Slack Ticker on Mobile (Positioned comfortably above virtual thumb buttons) */
+  .hud-bottom-controls {
+    display: none !important;
+  }
+
   .slack-war-room-ticker {
-    bottom: 120px;
+    bottom: 145px !important;
     left: 50%;
     transform: translateX(-50%);
     width: 92%;

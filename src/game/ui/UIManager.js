@@ -864,26 +864,9 @@ export class UIManager {
   }
 
   showSpeechBubble(speaker, text, charKey) {
-    // Dynamic Ticker Alert
-    this.triggerTickerAlert(speaker, `"${text}"`);
-
-    // Dynamic Floating Comic Speech Bubbles
-    const bubblesLayer = document.getElementById('speech-bubbles');
-    if (bubblesLayer) {
-      const isP1 = charKey === this.selectedP1;
-      const bubble = document.createElement('div');
-      bubble.className = `speech-bubble ${isP1 ? 'bubble-p1' : 'bubble-p2'} bubble-enter`;
-      bubble.innerHTML = `
-        <span class="bubble-speaker">${speaker}</span>
-        <p class="bubble-quote">"${text}"</p>
-      `;
-      bubblesLayer.appendChild(bubble);
-
-      setTimeout(() => {
-        bubble.classList.add('bubble-leave');
-        setTimeout(() => bubble.remove(), 400);
-      }, 3200);
-    }
+    // Intentionally disabled during combat: no floating speech bubbles or dialogue popups while fighting
+    // Dialogues appear exclusively at the end when the player wins.
+    return;
   }
 
   // --- 5. Satirical Corporate Appraisal Memo & Debrief ---

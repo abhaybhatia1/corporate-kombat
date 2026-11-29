@@ -127,28 +127,10 @@ export class VFXSystem {
     });
   }
 
-  // --- 2D Arcade Impact Text Popups ---
+  // --- 2D Arcade Impact Text Popups (Disabled to avoid disruptive in-fight popups) ---
   createImpactPopup(position, text, color = '#f59e0b') {
-    const popupsLayer = document.getElementById('impact-popups-layer');
-    if (!popupsLayer) return;
-
-    // Project 3D hit position to 2D screen coordinates
-    const screenPos = position.clone().project(this.camera);
-    const x = (screenPos.x * 0.5 + 0.5) * window.innerWidth + (Math.random() - 0.5) * 40;
-    const y = (-(screenPos.y * 0.5) + 0.5) * window.innerHeight + (Math.random() - 0.5) * 30 - 30;
-
-    const popup = document.createElement('div');
-    popup.className = 'arcade-impact-popup';
-    popup.innerText = text;
-    popup.style.left = `${Math.max(20, Math.min(window.innerWidth - 120, x))}px`;
-    popup.style.top = `${Math.max(40, Math.min(window.innerHeight - 80, y))}px`;
-    popup.style.borderColor = color;
-    popup.style.textShadow = `0 0 12px ${color}`;
-    popupsLayer.appendChild(popup);
-
-    setTimeout(() => {
-      popup.remove();
-    }, 750);
+    // Intentionally disabled: no popup banners during combat
+    return;
   }
 
   createDustCloud(position) {
