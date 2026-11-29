@@ -1,0 +1,19 @@
+# Node & Build artifacts
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Legacy files
+.settings/
+target/
+.classpath
+.project
+pom.xml
+
+# System & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

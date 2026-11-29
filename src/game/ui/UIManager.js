@@ -1,0 +1,690 @@
+// Complete Premium Fighting Game UI, Menus, HUD, Dialogue Bubbles & Tournament System
+
+import { CHARACTERS } from '../characters/CharacterData.js';
+import { ARENA_LIST } from '../arenas/ArenaFactory.js';
+import { voiceSystem } from '../audio/VoiceSystem.js';
+import { soundFX } from '../audio/SoundFX.js';
+
+export class UIManager {
+  constructor(gameApp) {
+    this.game = gameApp;
+    this.container = document.getElementById('ui-root');
+    this.currentScreen = 'main_menu';
+    this.activeSubtitles = [];
+
+    // Selected state
+    this.selectedP1 = 'manager';
+    this.selectedP2 = 'employee';
+    this.selectedArena = 'it_office';
+    this.gameMode = 'quick_fight'; // 'quick_fight', 'feud', 'tournament', 'twoplayer', 'ai_battle'
+
+    // Tournament state
+    this.tournamentRound = 1;
+    this.tournamentFighters = ['manager', 'employee', 'ceo', 'hr', 'teamlead', 'guard'];
+
+    // Bind subtitle callback to show comic speech bubbles
+    voiceSystem.onSubtitle((speaker, text, charKey) => {
+      this.showSpeechBubble(speaker, text, charKey);
+    });
+  }
+
+  showScreen(screenName) {
+    this.currentScreen = screenName;
+    this.render();
+  }
+
+  render() {
+    if (!this.container) return;
+
+    switch (this.currentScreen) {
+      case 'main_menu':
+        this.renderMainMenu();
+        break;
+      case 'char_select':
+        this.renderCharacterSelect();
+        break;
+      case 'arena_select':
+        this.renderArenaSelect();
+        break;
+      case 'hud':
+        this.renderHUD();
+        break;
+      case 'victory':
+        this.renderVictoryScreen();
+        break;
+      case 'tournament':
+        this.renderTournamentScreen();
+        break;
+      case 'settings':
+        this.renderSettings();
+        break;
+    }
+  }
+
+  // --- 1. Main Menu ---
+  renderMainMenu() {
+    this.container.innerHTML = `
+      <div class="menu-overlay">
+        <div class="logo-box">
+          <div class="subtitle-badge">⚡ THE ULTIMATE INDIAN IT COMBAT DANGAL ⚡</div>
+          <h1 class="game-title">CORPORATE KOMBAT</h1>
+          <h2 class="game-tagline">OFFICE MEIN DANGAL</h2>
+          <p class="flavor-text">"Jab Appraisal 2% ho aur Deadline kal subah 9 baje!"</p>
+        </div>
+
+        <div class="menu-buttons">
+          <button class="kombat-btn btn-primary" id="btn-quick-fight">
+            <span class="btn-icon">🥊</span> QUICK FIGHT
+          </button>
+          <button class="kombat-btn btn-accent" id="btn-feud">
+            <span class="btn-icon">🔥</span> EMPLOYEE vs MANAGER (STORY FEUD)
+          </button>
+          <button class="kombat-btn btn-gold" id="btn-tournament">
+            <span class="btn-icon">🏆</span> CORPORATE TOURNAMENT (6 FIGHTERS)
+          </button>
+          <button class="kombat-btn btn-green" id="btn-two-player">
+            <span class="btn-icon">👥</span> 2 PLAYER MODE (SAME KEYBOARD)
+          </button>
+          <button class="kombat-btn btn-purple" id="btn-ai-battle">
+            <span class="btn-icon">🤖</span> AI SPECTATOR BATTLE
+          </button>
+          <button class="kombat-btn btn-ghost" id="btn-settings">
+            <span class="btn-icon">⚙️</span> CONTROLS & AUDIO SETTINGS
+          </button>
+        </div>
+
+        <div class="menu-footer">
+          <span>🎮 P1: A (Punch) · S (Kick) · D (Grab) · W (Super) · Arrows (Move/Jump) · E (Block)</span>
+          <span>🎮 P2: Numpad 1-6</span>
+          <button class="mute-quick-btn" id="btn-quick-mute">🔊 SOUND: ON</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-quick-fight').onclick = () => {
+      soundFX.ensureContext();
+      soundFX.playLightPunch();
+      this.gameMode = 'quick_fight';
+      this.showScreen('char_select');
+    };
+
+    document.getElementById('btn-feud').onclick = () => {
+      soundFX.ensureContext();
+      soundFX.playHeavyPunch();
+      this.gameMode = 'feud';
+      this.selectedP1 = 'employee';
+      this.selectedP2 = 'manager';
+      this.selectedArena = 'manager_cabin';
+      this.game.startMatch(this.selectedP1, this.selectedP2, this.selectedArena, false, true);
+    };
+
+    document.getElementById('btn-tournament').onclick = () => {
+      soundFX.ensureContext();
+      soundFX.playGong();
+      this.gameMode = 'tournament';
+      this.tournamentRound = 1;
+      this.showScreen('tournament');
+    };
+
+    document.getElementById('btn-two-player').onclick = () => {
+      soundFX.ensureContext();
+      soundFX.playLightPunch();
+      this.gameMode = 'twoplayer';
+      this.showScreen('char_select');
+    };
+
+    document.getElementById('btn-ai-battle').onclick = () => {
+      soundFX.ensureContext();
+      soundFX.playSpecialWhoosh();
+      this.gameMode = 'ai_battle';
+      this.showScreen('char_select');
+    };
+
+    document.getElementById('btn-settings').onclick = () => {
+      this.showScreen('settings');
+    };
+
+    document.getElementById('btn-quick-mute').onclick = (e) => {
+      const muted = soundFX.toggleMute();
+      voiceSystem.toggleMute();
+      e.target.innerText = muted ? '🔇 SOUND: OFF' : '🔊 SOUND: ON';
+    };
+  }
+
+  // --- 2. Character Select ---
+  renderCharacterSelect() {
+    const chars = Object.values(CHARACTERS);
+
+    this.container.innerHTML = `
+      <div class="screen-overlay char-select-overlay">
+        <div class="select-header">
+          <button class="back-btn" id="btn-back-menu">◀ BACK</button>
+          <h2 class="select-title">SELECT YOUR CORPORATE WARRIOR</h2>
+          <div class="mode-badge">${this.gameMode.toUpperCase()} MODE</div>
+        </div>
+
+        <div class="char-grid">
+          ${chars.map(c => `
+            <div class="char-card ${this.selectedP1 === c.id ? 'active-p1' : ''} ${this.selectedP2 === c.id ? 'active-p2' : ''}" 
+                 data-id="${c.id}" style="--theme: ${c.themeColor}">
+              <div class="char-card-header">
+                <span class="char-dept">${c.department}</span>
+                <span class="p-indicator">${this.selectedP1 === c.id ? 'P1' : this.selectedP2 === c.id ? 'P2' : ''}</span>
+              </div>
+              <h3 class="char-name">${c.name}</h3>
+              <h4 class="char-title-sub">"${c.title}"</h4>
+              <p class="char-quote">"${c.tagline}"</p>
+              
+              <div class="char-stats-mini">
+                <div class="stat-bar"><label>HP</label><div class="bar-fill" style="width: ${c.stats.health / 12}%"></div></div>
+                <div class="stat-bar"><label>ATK</label><div class="bar-fill" style="width: ${c.stats.attackPower * 70}%"></div></div>
+                <div class="stat-bar"><label>SPD</label><div class="bar-fill" style="width: ${c.stats.speed * 75}%"></div></div>
+              </div>
+
+              <div class="special-badge">
+                <span>💥 ${c.specialMove.name}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="selection-footer">
+          <div class="selection-summary">
+            <div class="p1-summary">
+              <span class="p-label">PLAYER 1:</span>
+              <strong>${CHARACTERS[this.selectedP1].name}</strong> (${CHARACTERS[this.selectedP1].title})
+            </div>
+            <div class="vs-text">VS</div>
+            <div class="p2-summary">
+              <span class="p-label">${this.gameMode === 'twoplayer' ? 'PLAYER 2' : 'OPPONENT (AI)'}:</span>
+              <strong>${CHARACTERS[this.selectedP2].name}</strong> (${CHARACTERS[this.selectedP2].title})
+            </div>
+          </div>
+
+          <button class="kombat-btn btn-primary" id="btn-confirm-chars">
+            PROCEED TO ARENA SELECT ▶
+          </button>
+        </div>
+      </div>
+    `;
+
+    // Handle card clicks
+    document.querySelectorAll('.char-card').forEach(card => {
+      card.onclick = () => {
+        const id = card.getAttribute('data-id');
+        soundFX.playLightPunch();
+        voiceSystem.speak(id, CHARACTERS[id].signatureQuote, 2);
+
+        if (this.gameMode === 'twoplayer') {
+          // Toggle selection between P1 and P2
+          if (this.selectedP1 === id && this.selectedP2 !== id) {
+            this.selectedP2 = id;
+          } else {
+            this.selectedP1 = id;
+          }
+        } else {
+          this.selectedP1 = id;
+          // Randomize or pick different opponent
+          if (this.selectedP2 === id) {
+            const keys = Object.keys(CHARACTERS).filter(k => k !== id);
+            this.selectedP2 = keys[Math.floor(Math.random() * keys.length)];
+          }
+        }
+        this.renderCharacterSelect();
+      };
+    });
+
+    document.getElementById('btn-back-menu').onclick = () => this.showScreen('main_menu');
+    document.getElementById('btn-confirm-chars').onclick = () => this.showScreen('arena_select');
+  }
+
+  // --- 3. Arena Select ---
+  renderArenaSelect() {
+    this.container.innerHTML = `
+      <div class="screen-overlay arena-select-overlay">
+        <div class="select-header">
+          <button class="back-btn" id="btn-back-chars">◀ CHARACTERS</button>
+          <h2 class="select-title">CHOOSE FIGHTING ARENA</h2>
+        </div>
+
+        <div class="arena-grid">
+          ${ARENA_LIST.map(a => `
+            <div class="arena-card ${this.selectedArena === a.id ? 'active-arena' : ''}" data-id="${a.id}">
+              <div class="arena-banner">${a.subtitle}</div>
+              <h3 class="arena-name">${a.name}</h3>
+              <p class="arena-desc">${a.description}</p>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="selection-footer">
+          <button class="kombat-btn btn-primary btn-giant" id="btn-start-fight">
+            ⚡ START DANGAL! ⚡
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.querySelectorAll('.arena-card').forEach(card => {
+      card.onclick = () => {
+        this.selectedArena = card.getAttribute('data-id');
+        soundFX.playKick();
+        this.renderArenaSelect();
+      };
+    });
+
+    document.getElementById('btn-back-chars').onclick = () => this.showScreen('char_select');
+    document.getElementById('btn-start-fight').onclick = () => {
+      soundFX.playGong();
+      const isP2AI = this.gameMode !== 'twoplayer';
+      const isP1AI = this.gameMode === 'ai_battle';
+      this.game.startMatch(this.selectedP1, this.selectedP2, this.selectedArena, isP1AI, isP2AI);
+    };
+  }
+
+  // --- 4. In-Game Fight HUD ---
+  renderHUD() {
+    const p1 = CHARACTERS[this.selectedP1];
+    const p2 = CHARACTERS[this.selectedP2];
+
+    this.container.innerHTML = `
+      <div class="hud-overlay">
+        <!-- Top Health Bars & Timer -->
+        <div class="hud-top">
+          <!-- Player 1 Bar -->
+          <div class="player-bar-container p1-side">
+            <div class="fighter-info">
+              <span class="fighter-name">${p1.name.toUpperCase()}</span>
+              <span class="fighter-title">${p1.title}</span>
+            </div>
+            <div class="health-bar-frame">
+              <div class="health-bar-red" id="p1-health-red"></div>
+              <div class="health-bar-fill" id="p1-health-fill"></div>
+            </div>
+            <div class="meter-bar-frame">
+              <div class="meter-bar-fill" id="p1-meter-fill"></div>
+              <span class="meter-label" id="p1-meter-label">SPECIAL 25%</span>
+            </div>
+          </div>
+
+          <!-- Center Timer -->
+          <div class="timer-box">
+            <span class="timer-digits" id="match-timer">99</span>
+            <span class="round-indicator">ROUND 1</span>
+          </div>
+
+          <!-- Player 2 Bar -->
+          <div class="player-bar-container p2-side">
+            <div class="fighter-info">
+              <span class="fighter-name">${p2.name.toUpperCase()}</span>
+              <span class="fighter-title">${p2.title}</span>
+            </div>
+            <div class="health-bar-frame">
+              <div class="health-bar-red" id="p2-health-red"></div>
+              <div class="health-bar-fill" id="p2-health-fill"></div>
+            </div>
+            <div class="meter-bar-frame">
+              <div class="meter-bar-fill" id="p2-meter-fill"></div>
+              <span class="meter-label" id="p2-meter-label">SPECIAL 25%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Combo Announcements -->
+        <div class="combo-container" id="combo-display"></div>
+
+        <!-- Dynamic Speech Bubbles -->
+        <div class="speech-bubbles-layer" id="speech-bubbles"></div>
+
+        <!-- Bottom Subtitles Ticker -->
+        <div class="subtitles-ticker" id="subtitles-ticker">
+          <span class="sub-speaker" id="sub-speaker"></span>
+          <span class="sub-text" id="sub-text"></span>
+        </div>
+
+        <!-- On-Screen Virtual Touch Controller for Mobiles -->
+        <div class="mobile-controls-layer" id="mobile-controls">
+          <!-- Left Virtual D-Pad -->
+          <div class="virtual-dpad">
+            <button class="v-btn v-btn-up" id="v-btn-jump" data-action="jump" title="Jump">▲<br><span>JUMP</span></button>
+            <div class="v-dpad-middle">
+              <button class="v-btn v-btn-left" id="v-btn-left" data-action="left" title="Move Left">◀</button>
+              <button class="v-btn v-btn-center" id="v-btn-sprint" data-action="sprint" title="Sprint">⚡</button>
+              <button class="v-btn v-btn-right" id="v-btn-right" data-action="right" title="Move Right">▶</button>
+            </div>
+            <button class="v-btn v-btn-down" id="v-btn-crouch" data-action="crouch" title="Crouch">▼<br><span>CROUCH</span></button>
+          </div>
+
+          <!-- Right Virtual Action Cluster (A, S, D, W, Block) -->
+          <div class="virtual-actions">
+            <!-- Top Aux Row: Block & W: Super -->
+            <div class="v-actions-top">
+              <button class="v-btn v-action-block" id="v-btn-block" data-action="block" title="Block Attack">🛡️<br><span>BLOCK</span></button>
+              <button class="v-btn v-action-super" id="v-btn-super" data-action="super" title="Super Move">⚡ W<br><span>SUPER</span></button>
+            </div>
+            <!-- Main Combat Buttons: D: Grab, S: Kick, A: Punch -->
+            <div class="v-actions-main">
+              <button class="v-btn v-action-grab" id="v-btn-grab" data-action="grab" title="Grab & Slam">🤼 D<br><span>GRAB</span></button>
+              <button class="v-btn v-action-kick" id="v-btn-kick" data-action="kick" title="Kick">🦵 S<br><span>KICK</span></button>
+              <button class="v-btn v-action-punch" id="v-btn-punch" data-action="punch" title="Punch">🥊 A<br><span>PUNCH</span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Controls Guide & Mobile Toggle -->
+        <div class="hud-bottom-controls">
+          <button class="hud-btn" id="btn-toggle-touch">📱 TOUCH PAD: ON</button>
+          <button class="hud-btn" id="btn-toggle-guide">⌨️ CONTROLS GUIDE</button>
+          <button class="hud-btn" id="btn-hud-sound">🔊 AUDIO</button>
+        </div>
+
+        <!-- Controls Popup -->
+        <div class="controls-modal hidden" id="controls-modal">
+          <div class="controls-content">
+            <h3>GAME & MOBILE CONTROLS</h3>
+            <div class="controls-grid">
+              <div class="p1-keys">
+                <h4>PLAYER 1 (KEYBOARD)</h4>
+                <p><strong>A / J:</strong> Punch (Light Jab) | <strong>Q / L:</strong> Heavy Punch</p>
+                <p><strong>S / K:</strong> Kick | <strong>Down + A:</strong> Uppercut</p>
+                <p><strong>D / U:</strong> Grab & Throw</p>
+                <p><strong>W / I:</strong> Super Move (Special Attack)</p>
+                <p><strong>W + A / W + S:</strong> ULTIMATE SUPER (100% Meter)</p>
+                <p><strong>Arrows (◀ / ▶):</strong> Movement (Shift: Sprint)</p>
+                <p><strong>▲ / Space:</strong> Jump | <strong>▼:</strong> Crouch</p>
+                <p><strong>E / O:</strong> Block</p>
+              </div>
+              <div class="p2-keys">
+                <h4>📱 MOBILE ON-SCREEN CONTROLS</h4>
+                <p><strong>Left Thumb D-Pad:</strong> ◀ Left, ▶ Right, ▲ Jump, ▼ Crouch, ⚡ Sprint</p>
+                <p><strong>Right Thumb Actions:</strong></p>
+                <p>🥊 <strong>A:</strong> Punch | 🦵 <strong>S:</strong> Kick</p>
+                <p>🤼 <strong>D:</strong> Grab & Throw</p>
+                <p>⚡ <strong>W:</strong> Super Move (Fires Ultimate when 100% full!)</p>
+                <p>🛡️ <strong>BLOCK:</strong> Shield Guard</p>
+              </div>
+            </div>
+            <button class="kombat-btn btn-ghost" id="btn-close-guide">CLOSE</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Hook up touch listeners
+    this.setupTouchListeners();
+
+    document.getElementById('btn-toggle-touch').onclick = (e) => {
+      const controls = document.getElementById('mobile-controls');
+      if (controls) {
+        controls.classList.toggle('hidden');
+        const isHidden = controls.classList.contains('hidden');
+        e.target.innerText = isHidden ? '📱 TOUCH PAD: OFF' : '📱 TOUCH PAD: ON';
+      }
+    };
+
+    document.getElementById('btn-toggle-guide').onclick = () => {
+      document.getElementById('controls-modal').classList.toggle('hidden');
+    };
+    document.getElementById('btn-close-guide').onclick = () => {
+      document.getElementById('controls-modal').classList.add('hidden');
+    };
+    document.getElementById('btn-hud-sound').onclick = (e) => {
+      const muted = soundFX.toggleMute();
+      voiceSystem.toggleMute();
+      e.target.innerText = muted ? '🔇 AUDIO OFF' : '🔊 AUDIO ON';
+    };
+  }
+
+  setupTouchListeners() {
+    const vButtons = document.querySelectorAll('.v-btn');
+    vButtons.forEach(btn => {
+      const action = btn.getAttribute('data-action');
+      
+      const startAction = (e) => {
+        if (e.cancelable) e.preventDefault();
+        soundFX.ensureContext();
+        btn.classList.add('v-pressed');
+        if (this.game && this.game.handleTouchAction) {
+          this.game.handleTouchAction(action, true);
+        }
+      };
+
+      const endAction = (e) => {
+        if (e.cancelable) e.preventDefault();
+        btn.classList.remove('v-pressed');
+        if (this.game && this.game.handleTouchAction) {
+          this.game.handleTouchAction(action, false);
+        }
+      };
+
+      btn.addEventListener('touchstart', startAction, { passive: false });
+      btn.addEventListener('touchend', endAction, { passive: false });
+      btn.addEventListener('touchcancel', endAction, { passive: false });
+
+      btn.addEventListener('mousedown', startAction);
+      btn.addEventListener('mouseup', endAction);
+      btn.addEventListener('mouseleave', endAction);
+    });
+  }
+
+  updateHUD(f1, f2, roundTime) {
+    // Health bars
+    const p1Fill = document.getElementById('p1-health-fill');
+    const p2Fill = document.getElementById('p2-health-fill');
+    const timerElem = document.getElementById('match-timer');
+
+    if (p1Fill) {
+      const p1Pct = Math.max(0, (f1.health / f1.maxHealth) * 100);
+      p1Fill.style.width = `${p1Pct}%`;
+      const p1Red = document.getElementById('p1-health-red');
+      if (p1Red) setTimeout(() => p1Red.style.width = `${p1Pct}%`, 280);
+    }
+
+    if (p2Fill) {
+      const p2Pct = Math.max(0, (f2.health / f2.maxHealth) * 100);
+      p2Fill.style.width = `${p2Pct}%`;
+      const p2Red = document.getElementById('p2-health-red');
+      if (p2Red) setTimeout(() => p2Red.style.width = `${p2Pct}%`, 280);
+    }
+
+    // Super Meters
+    const p1Meter = document.getElementById('p1-meter-fill');
+    const p2Meter = document.getElementById('p2-meter-fill');
+    if (p1Meter) {
+      p1Meter.style.width = `${f1.meter}%`;
+      const lbl = document.getElementById('p1-meter-label');
+      if (lbl) lbl.innerText = f1.meter >= 100 ? '⚡ ULTIMATE READY!' : `SPECIAL ${Math.floor(f1.meter)}%`;
+      if (f1.meter >= 100) p1Meter.classList.add('meter-pulse');
+      else p1Meter.classList.remove('meter-pulse');
+    }
+    if (p2Meter) {
+      p2Meter.style.width = `${f2.meter}%`;
+      const lbl = document.getElementById('p2-meter-label');
+      if (lbl) lbl.innerText = f2.meter >= 100 ? '⚡ ULTIMATE READY!' : `SPECIAL ${Math.floor(f2.meter)}%`;
+      if (f2.meter >= 100) p2Meter.classList.add('meter-pulse');
+      else p2Meter.classList.remove('meter-pulse');
+    }
+
+    // Timer
+    if (timerElem) {
+      timerElem.innerText = Math.ceil(roundTime);
+      if (roundTime <= 10) timerElem.style.color = '#ef4444';
+      else timerElem.style.color = '#facc15';
+    }
+
+    // Combo Displays
+    const comboElem = document.getElementById('combo-display');
+    if (comboElem) {
+      if (f1.comboCount >= 2) {
+        const text = f1.comboCount === 2 ? "2 HITS: KAAM CHALAU!" :
+                     f1.comboCount === 3 ? "3 HITS: OVERTIME BEATDOWN!" :
+                     f1.comboCount === 4 ? "4 HITS: APPRAISAL DENIED!" : "5+ HITS: FULL ESCALATION!";
+        comboElem.innerHTML = `<div class="combo-text combo-p1">${f1.comboCount} COMBO!<br><small>${text}</small></div>`;
+      } else if (f2.comboCount >= 2) {
+        const text = f2.comboCount === 2 ? "2 HITS: KAAM CHALAU!" :
+                     f2.comboCount === 3 ? "3 HITS: OVERTIME BEATDOWN!" :
+                     f2.comboCount === 4 ? "4 HITS: APPRAISAL DENIED!" : "5+ HITS: FULL ESCALATION!";
+        comboElem.innerHTML = `<div class="combo-text combo-p2">${f2.comboCount} COMBO!<br><small>${text}</small></div>`;
+      } else {
+        comboElem.innerHTML = '';
+      }
+    }
+  }
+
+  showSpeechBubble(speaker, text, charKey) {
+    const ticker = document.getElementById('subtitles-ticker');
+    const subSpeaker = document.getElementById('sub-speaker');
+    const subText = document.getElementById('sub-text');
+
+    if (ticker && subSpeaker && subText) {
+      subSpeaker.innerText = `${speaker}:`;
+      subText.innerText = `"${text}"`;
+      ticker.classList.add('active');
+
+      setTimeout(() => {
+        ticker.classList.remove('active');
+      }, 3500);
+    }
+  }
+
+  // --- 5. Victory Screen ---
+  renderVictoryScreen(winner, loser, reason = "KNOCKOUT") {
+    const winData = winner ? CHARACTERS[winner.characterId] : null;
+
+    this.container.innerHTML = `
+      <div class="screen-overlay victory-overlay">
+        <div class="victory-box">
+          <div class="ko-banner">${reason}!</div>
+          <h2 class="winner-title">${winData ? winData.name.toUpperCase() : 'NO CONTEST'}</h2>
+          <h3 class="winner-subtitle">"${winData ? winData.title : 'MUTUAL TERMINATION'}"</h3>
+          <p class="winner-dept">${winData ? winData.department : ''}</p>
+
+          <div class="victory-quote-card">
+            <span class="quote-label">SIGNATURE VICTORY DIALOGUE:</span>
+            <p class="victory-quote-text">"${winData ? winData.signatureQuote : 'Meeting ended.'}"</p>
+          </div>
+
+          <div class="victory-actions">
+            <button class="kombat-btn btn-primary" id="btn-rematch">
+              ⚡ REMATCH
+            </button>
+            <button class="kombat-btn btn-ghost" id="btn-menu-exit">
+              MAIN MENU
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-rematch').onclick = () => {
+      soundFX.playGong();
+      const isP2AI = this.gameMode !== 'twoplayer';
+      const isP1AI = this.gameMode === 'ai_battle';
+      this.game.startMatch(this.selectedP1, this.selectedP2, this.selectedArena, isP1AI, isP2AI);
+    };
+
+    document.getElementById('btn-menu-exit').onclick = () => {
+      this.showScreen('main_menu');
+    };
+  }
+
+  // --- 6. Corporate Tournament Bracket ---
+  renderTournamentScreen() {
+    this.container.innerHTML = `
+      <div class="screen-overlay tournament-overlay">
+        <div class="select-header">
+          <button class="back-btn" id="btn-tourn-back">◀ MENU</button>
+          <h2 class="select-title">🏆 CORPORATE CHAMPIONSHIP TOURNAMENT</h2>
+        </div>
+
+        <div class="bracket-view">
+          <div class="bracket-round">
+            <h4>QUARTER-FINALS</h4>
+            <div class="match-box highlight">
+              <span>The Manager</span> vs <span>The Employee</span>
+            </div>
+            <div class="match-box">
+              <span>The CEO</span> vs <span>The HR Queen</span>
+            </div>
+            <div class="match-box">
+              <span>Team Lead</span> vs <span>Security Guard</span>
+            </div>
+          </div>
+
+          <div class="bracket-round">
+            <h4>SEMI-FINALS</h4>
+            <div class="match-box pending">
+              <span>TBD</span> vs <span>TBD</span>
+            </div>
+          </div>
+
+          <div class="bracket-round">
+            <h4>GRAND FINALE</h4>
+            <div class="match-box trophy-match">
+              <span>👑 CORPORATE CHAMPION</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="selection-footer">
+          <button class="kombat-btn btn-primary btn-giant" id="btn-start-tourn-match">
+            FIGHT ROUND ${this.tournamentRound}!
+          </button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-tourn-back').onclick = () => this.showScreen('main_menu');
+    document.getElementById('btn-start-tourn-match').onclick = () => {
+      this.selectedP1 = 'employee';
+      this.selectedP2 = 'manager';
+      this.selectedArena = 'boardroom';
+      this.game.startMatch(this.selectedP1, this.selectedP2, this.selectedArena, false, true);
+    };
+  }
+
+  // --- 7. Settings Modal ---
+  renderSettings() {
+    this.container.innerHTML = `
+      <div class="screen-overlay settings-overlay">
+        <div class="select-header">
+          <button class="back-btn" id="btn-settings-back">◀ BACK</button>
+          <h2 class="select-title">GAME & AUDIO SETTINGS</h2>
+        </div>
+
+        <div class="settings-card">
+          <div class="setting-row">
+            <label>Master Volume</label>
+            <input type="range" id="vol-master" min="0" max="1" step="0.05" value="0.85">
+          </div>
+          <div class="setting-row">
+            <label>Voice Acting & Dialogues</label>
+            <input type="range" id="vol-voice" min="0" max="1" step="0.05" value="1.0">
+          </div>
+          <div class="setting-row">
+            <label>Sound Effects (Punches/Kicks/Gongs)</label>
+            <input type="range" id="vol-sfx" min="0" max="1" step="0.05" value="0.9">
+          </div>
+          <div class="setting-row">
+            <label>Background Dhol Music</label>
+            <input type="range" id="vol-music" min="0" max="1" step="0.05" value="0.35">
+          </div>
+          <div class="setting-row">
+            <label>Test Voice System</label>
+            <button class="kombat-btn btn-accent" id="btn-test-voice">TEST CHARACTER VOICES</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-settings-back').onclick = () => this.showScreen('main_menu');
+    document.getElementById('vol-master').oninput = (e) => soundFX.setVolume('master', parseFloat(e.target.value));
+    document.getElementById('vol-voice').oninput = (e) => voiceSystem.setVolume(parseFloat(e.target.value));
+    document.getElementById('vol-sfx').oninput = (e) => soundFX.setVolume('sfx', parseFloat(e.target.value));
+    document.getElementById('vol-music').oninput = (e) => soundFX.setVolume('music', parseFloat(e.target.value));
+    document.getElementById('btn-test-voice').onclick = () => {
+      soundFX.ensureContext();
+      voiceSystem.speak('manager', "Tracker bana, warna escalation kar dunga!", 3);
+    };
+  }
+}
