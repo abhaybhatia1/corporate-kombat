@@ -16,11 +16,18 @@ export class CombatEngine {
     this.roundTime = 99;
     this.isRoundOver = false;
     this.slowMotionTimer = 0;
+    this.hitstopTimer = 0;
     this.timeScale = 1.0;
     this.crowdTimer = 0;
   }
 
   update(realDelta) {
+    // Hitstop / Micro Impact Freeze for juicy, bone-crunching combat feel
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer -= realDelta;
+      return; // Freeze simulation for 40-70ms during heavy impacts
+    }
+
     // Slow-motion knockout effect
     if (this.slowMotionTimer > 0) {
       this.slowMotionTimer -= realDelta;
@@ -101,11 +108,37 @@ export class CombatEngine {
       const knockbackDir = attacker.facing;
       defender.takeDamage(attacker.hitbox.damage, knockbackDir, attacker);
 
+      const isHeavy = ['heavy_punch', 'kick', 'uppercut', 'flying_kick', 'grab', 'throw'].includes(attacker.state);
+
+      // Hitstop & screen impact
+      this.hitstopTimer = isHeavy ? 0.065 : 0.038;
+      this.vfx.triggerScreenShake(isHeavy ? 0.22 : 0.12, isHeavy ? 0.22 : 0.14);
+
       if (defender.isBlocking) {
         this.vfx.createBlockSparks(hitPos);
+        this.vfx.createImpactPopup(hitPos, "🛡️ BLOCKED!", "#38bdf8");
+        soundFX.playBlock();
+        if (typeof navigator !== 'undefined' && navigator.vibrate) {
+          try { navigator.vibrate(18); } catch (e) {}
+        }
       } else {
         this.vfx.createHitSparks(hitPos, 0xf59e0b);
-        this.vfx.triggerScreenShake(0.18, 0.2);
+        this.vfx.createOfficeDebris(hitPos);
+
+        // Office Humor Impact Text
+        const heavyTexts = ["📉 APPRAISAL -3%!", "📑 #REF! ERROR", "⚠️ PIP WARNING!", "☕ CHAI DROP!", "🔥 ESCALATED!", "🚫 EOD MISSED!"];
+        const lightTexts = ["💥 JAB!", "⏰ STANDUP!", "👊 PUSH!", "₹ CTC CUT!", "💻 CODE REVIEW!"];
+        const pool = isHeavy ? heavyTexts : lightTexts;
+        const chosenText = pool[Math.floor(Math.random() * pool.length)];
+        this.vfx.createImpactPopup(hitPos, chosenText, isHeavy ? '#ef4444' : '#f59e0b');
+
+        // Mobile Tactile Haptics
+        if (typeof navigator !== 'undefined' && navigator.vibrate) {
+          try {
+            if (isHeavy) navigator.vibrate([30, 20, 45]);
+            else navigator.vibrate(22);
+          } catch (e) {}
+        }
       }
     }
   }
@@ -118,6 +151,11 @@ export class CombatEngine {
     this.slowMotionTimer = 1.8;
     this.vfx.triggerScreenShake(0.5, 1.0);
     soundFX.playUltimateExplosion();
+
+    // Heavy victory haptics
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      try { navigator.vibrate([100, 50, 150, 50, 250]); } catch (e) {}
+    }
 
     const winner = this.f1.isDead ? this.f2 : this.f1;
     const loser = this.f1.isDead ? this.f1 : this.f2;

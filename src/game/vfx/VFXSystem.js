@@ -75,6 +75,82 @@ export class VFXSystem {
     this.createHitSparks(position, 0x38bdf8);
   }
 
+  // --- Office Stationery & Paper Debris Particles ---
+  createOfficeDebris(position) {
+    const debrisColors = [0xfde047, 0xf472b6, 0x38bdf8, 0x4ade80, 0xffffff, 0x78350f];
+    const debrisGroup = new THREE.Group();
+    const debrisMeshes = [];
+
+    const count = 10;
+    for (let i = 0; i < count; i++) {
+      const color = debrisColors[Math.floor(Math.random() * debrisColors.length)];
+      const isSheet = Math.random() < 0.6;
+      const geo = isSheet ? new THREE.PlaneGeometry(0.12, 0.12) : new THREE.CircleGeometry(0.06, 6);
+      const mat = new THREE.MeshBasicMaterial({
+        color,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.95
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(
+        position.x + (Math.random() - 0.5) * 0.2,
+        position.y + (Math.random() - 0.5) * 0.2,
+        position.z + (Math.random() - 0.5) * 0.2
+      );
+      mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+      debrisGroup.add(mesh);
+
+      debrisMeshes.push({
+        mesh,
+        vel: new THREE.Vector3(
+          (Math.random() - 0.5) * 3.5,
+          Math.random() * 3.0 + 1.2,
+          (Math.random() - 0.5) * 2.0
+        ),
+        rotVel: new THREE.Vector3(
+          (Math.random() - 0.5) * 10,
+          (Math.random() - 0.5) * 10,
+          (Math.random() - 0.5) * 10
+        )
+      });
+    }
+
+    this.scene.add(debrisGroup);
+
+    this.particles.push({
+      isGroupDebris: true,
+      group: debrisGroup,
+      items: debrisMeshes,
+      life: 0.85,
+      maxLife: 0.85
+    });
+  }
+
+  // --- 2D Arcade Impact Text Popups ---
+  createImpactPopup(position, text, color = '#f59e0b') {
+    const popupsLayer = document.getElementById('impact-popups-layer');
+    if (!popupsLayer) return;
+
+    // Project 3D hit position to 2D screen coordinates
+    const screenPos = position.clone().project(this.camera);
+    const x = (screenPos.x * 0.5 + 0.5) * window.innerWidth + (Math.random() - 0.5) * 40;
+    const y = (-(screenPos.y * 0.5) + 0.5) * window.innerHeight + (Math.random() - 0.5) * 30 - 30;
+
+    const popup = document.createElement('div');
+    popup.className = 'arcade-impact-popup';
+    popup.innerText = text;
+    popup.style.left = `${Math.max(20, Math.min(window.innerWidth - 120, x))}px`;
+    popup.style.top = `${Math.max(40, Math.min(window.innerHeight - 80, y))}px`;
+    popup.style.borderColor = color;
+    popup.style.textShadow = `0 0 12px ${color}`;
+    popupsLayer.appendChild(popup);
+
+    setTimeout(() => {
+      popup.remove();
+    }, 750);
+  }
+
   createDustCloud(position) {
     const particleCount = 12;
     const posArray = new Float32Array(particleCount * 3);
@@ -340,25 +416,48 @@ export class VFXSystem {
       const p = this.particles[i];
       p.life -= delta;
 
-      const posAttr = p.mesh.geometry.attributes.position;
-      const positions = posAttr.array;
+      if (p.isGroupDebris) {
+        // Group of office sticky notes & paper sheets
+        for (let j = 0; j < p.items.length; j++) {
+          const item = p.items[j];
+          item.mesh.position.addScaledVector(item.vel, delta);
+          item.mesh.rotation.x += item.rotVel.x * delta;
+          item.mesh.rotation.y += item.rotVel.y * delta;
+          item.mesh.rotation.z += item.rotVel.z * delta;
+          item.vel.y -= 7.5 * delta; // Gentle gravity
+          item.vel.x *= 0.96; // Air resistance
+          item.mesh.material.opacity = p.life / p.maxLife;
+        }
 
-      for (let j = 0; j < p.velocities.length; j++) {
-        const vel = p.velocities[j];
-        positions[j * 3] += vel.x * delta;
-        positions[j * 3 + 1] += vel.y * delta;
-        positions[j * 3 + 2] += vel.z * delta;
-        vel.y -= 9.8 * delta; // Gravity on sparks
-      }
+        if (p.life <= 0) {
+          this.scene.remove(p.group);
+          p.items.forEach(it => {
+            it.mesh.geometry.dispose();
+            it.mesh.material.dispose();
+          });
+          this.particles.splice(i, 1);
+        }
+      } else {
+        const posAttr = p.mesh.geometry.attributes.position;
+        const positions = posAttr.array;
 
-      posAttr.needsUpdate = true;
-      p.mesh.material.opacity = p.life / p.maxLife;
+        for (let j = 0; j < p.velocities.length; j++) {
+          const vel = p.velocities[j];
+          positions[j * 3] += vel.x * delta;
+          positions[j * 3 + 1] += vel.y * delta;
+          positions[j * 3 + 2] += vel.z * delta;
+          vel.y -= 9.8 * delta; // Gravity on sparks
+        }
 
-      if (p.life <= 0) {
-        this.scene.remove(p.mesh);
-        p.mesh.geometry.dispose();
-        p.mesh.material.dispose();
-        this.particles.splice(i, 1);
+        posAttr.needsUpdate = true;
+        p.mesh.material.opacity = p.life / p.maxLife;
+
+        if (p.life <= 0) {
+          this.scene.remove(p.mesh);
+          p.mesh.geometry.dispose();
+          p.mesh.material.dispose();
+          this.particles.splice(i, 1);
+        }
       }
     }
 

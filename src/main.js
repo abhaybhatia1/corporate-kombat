@@ -45,6 +45,9 @@ class CorporateKombatGame {
     this.clock = new THREE.Clock();
     this.isPlaying = false;
     this.isCountdown = false;
+    this.isPaused = false;
+    this.difficulty = 'normal';
+    this.currentMatchParams = null;
 
     // Input Tracking
     this.keysPressed = {};
@@ -93,7 +96,15 @@ class CorporateKombatGame {
       this.keysPressed[e.code] = true;
       soundFX.ensureContext();
 
-      if (!this.isPlaying || this.isCountdown) return;
+      // In-game Pause Toggle (Escape or P)
+      if (e.code === 'Escape' || e.code === 'KeyP') {
+        if (this.isPlaying && this.ui.currentScreen === 'hud') {
+          this.togglePause();
+          return;
+        }
+      }
+
+      if (!this.isPlaying || this.isCountdown || this.isPaused) return;
 
       // --- PLAYER 1 CONTROLS (A = Punch, S = Kick, D = Grab & Throw, W = Super Move) ---
       if (this.f1 && !this.f1.isAI) {
@@ -300,9 +311,53 @@ class CorporateKombatGame {
     }
   }
 
-  startMatch(p1Id, p2Id, arenaId, isP1AI = false, isP2AI = true) {
+  togglePause() {
+    if (!this.isPlaying) return;
+    this.isPaused = !this.isPaused;
+    const modal = document.getElementById('pause-modal');
+    if (modal) {
+      if (this.isPaused) modal.classList.remove('hidden');
+      else modal.classList.add('hidden');
+    }
+  }
+
+  resumeMatch() {
+    this.isPaused = false;
+    const modal = document.getElementById('pause-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  restartMatch() {
+    if (!this.currentMatchParams) return;
+    this.isPaused = false;
+    const modal = document.getElementById('pause-modal');
+    if (modal) modal.classList.add('hidden');
+    const { p1Id, p2Id, arenaId, isP1AI, isP2AI, difficulty } = this.currentMatchParams;
+    this.startMatch(p1Id, p2Id, arenaId, isP1AI, isP2AI, difficulty);
+  }
+
+  quitToMenu() {
+    this.isPaused = false;
+    this.isPlaying = false;
+    const modal = document.getElementById('pause-modal');
+    if (modal) modal.classList.add('hidden');
+
+    if (this.f1) this.scene.remove(this.f1.mesh);
+    if (this.f2) this.scene.remove(this.f2.mesh);
+    if (this.currentArenaGroup) this.scene.remove(this.currentArenaGroup);
+    this.f1 = null;
+    this.f2 = null;
+    this.currentArenaGroup = null;
+    this.ui.showScreen('main_menu');
+  }
+
+  startMatch(p1Id, p2Id, arenaId, isP1AI = false, isP2AI = true, difficulty = 'normal') {
     soundFX.ensureContext();
     soundFX.startMusic();
+
+    this.currentMatchParams = { p1Id, p2Id, arenaId, isP1AI, isP2AI, difficulty };
+    this.difficulty = difficulty;
+    this.isPaused = false;
 
     // 1. Clean existing fighters & arena
     if (this.f1) this.scene.remove(this.f1.mesh);
@@ -319,9 +374,9 @@ class CorporateKombatGame {
     this.scene.add(this.f1.mesh);
     this.scene.add(this.f2.mesh);
 
-    // AI Controllers
-    this.f1AI = isP1AI ? new FighterAI(this.f1, this.f2, this.vfx) : null;
-    this.f2AI = isP2AI ? new FighterAI(this.f2, this.f1, this.vfx) : null;
+    // AI Controllers with difficulty
+    this.f1AI = isP1AI ? new FighterAI(this.f1, this.f2, this.vfx, difficulty) : null;
+    this.f2AI = isP2AI ? new FighterAI(this.f2, this.f1, this.vfx, difficulty) : null;
 
     // Reset Combat Engine
     this.combatEngine = new CombatEngine(this.f1, this.f2, this.vfx, (winner, loser, reason) => {
@@ -412,6 +467,11 @@ class CorporateKombatGame {
 
   animate() {
     requestAnimationFrame(this.animate);
+
+    if (this.isPaused) {
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
 
     const delta = Math.min(this.clock.getDelta(), 0.05);
 

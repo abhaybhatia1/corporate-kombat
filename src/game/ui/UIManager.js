@@ -16,6 +16,7 @@ export class UIManager {
     this.selectedP1 = 'manager';
     this.selectedP2 = 'employee';
     this.selectedArena = 'it_office';
+    this.selectedDifficulty = 'normal';
     this.gameMode = 'quick_fight'; // 'quick_fight', 'feud', 'tournament', 'twoplayer', 'ai_battle'
 
     // Tournament state
@@ -184,6 +185,7 @@ export class UIManager {
               <div class="special-badge">
                 <span>💥 ${c.specialMove.name}</span>
               </div>
+              <button class="card-voice-btn" data-voice="${c.id}">🔊 PLAY VOICE</button>
             </div>
           `).join('')}
         </div>
@@ -201,12 +203,41 @@ export class UIManager {
             </div>
           </div>
 
+          <div class="difficulty-cluster">
+            <span class="diff-title">AI LEVEL:</span>
+            <div class="diff-buttons">
+              <button class="diff-btn ${this.selectedDifficulty === 'easy' ? 'active' : ''}" data-diff="easy">☕ INTERN</button>
+              <button class="diff-btn ${this.selectedDifficulty === 'normal' ? 'active' : ''}" data-diff="normal">💻 SR DEV</button>
+              <button class="diff-btn ${this.selectedDifficulty === 'hard' ? 'active' : ''}" data-diff="hard">👔 DIRECTOR</button>
+            </div>
+          </div>
+
           <button class="kombat-btn btn-primary" id="btn-confirm-chars">
             PROCEED TO ARENA SELECT ▶
           </button>
         </div>
       </div>
     `;
+
+    // Handle voice preview button clicks
+    document.querySelectorAll('.card-voice-btn').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute('data-voice');
+        soundFX.ensureContext();
+        voiceSystem.speak(id, CHARACTERS[id].signatureQuote, 2);
+      };
+    });
+
+    // Handle difficulty button clicks
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        this.selectedDifficulty = btn.getAttribute('data-diff');
+        soundFX.playLightPunch();
+        this.renderCharacterSelect();
+      };
+    });
 
     // Handle card clicks
     document.querySelectorAll('.char-card').forEach(card => {
@@ -278,7 +309,7 @@ export class UIManager {
       soundFX.playGong();
       const isP2AI = this.gameMode !== 'twoplayer';
       const isP1AI = this.gameMode === 'ai_battle';
-      this.game.startMatch(this.selectedP1, this.selectedP2, this.selectedArena, isP1AI, isP2AI);
+      this.game.startMatch(this.selectedP1, this.selectedP2, this.selectedArena, isP1AI, isP2AI, this.selectedDifficulty);
     };
   }
 
@@ -289,6 +320,12 @@ export class UIManager {
 
     this.container.innerHTML = `
       <div class="hud-overlay">
+        <!-- Low Health Danger Vignette -->
+        <div class="danger-vignette" id="danger-vignette"></div>
+
+        <!-- 2D Arcade Impact Text Popups -->
+        <div class="impact-popups-layer" id="impact-popups-layer"></div>
+
         <!-- Top Health Bars & Timer -->
         <div class="hud-top">
           <!-- Player 1 Bar -->
@@ -373,9 +410,119 @@ export class UIManager {
 
         <!-- Controls Guide & Mobile Toggle -->
         <div class="hud-bottom-controls">
-          <button class="hud-btn" id="btn-toggle-touch">📱 TOUCH PAD: ON</button>
-          <button class="hud-btn" id="btn-toggle-guide">⌨️ CONTROLS GUIDE</button>
-          <button class="hud-btn" id="btn-hud-sound">🔊 AUDIO</button>
+          <button class="hud-btn hud-btn-pause" id="btn-hud-pause" title="Pause Game (Esc / P)">⏸️ PAUSE</button>
+          <button class="hud-btn" id="btn-hud-moves" title="View Combos & Move List">📜 MOVES</button>
+          <button class="hud-btn" id="btn-toggle-touch" title="Toggle On-Screen Touch Pad">📱 TOUCH</button>
+          <button class="hud-btn" id="btn-toggle-guide" title="Controls Guide">⌨️ GUIDE</button>
+          <button class="hud-btn" id="btn-hud-sound" title="Mute/Unmute Audio">🔊 AUDIO</button>
+        </div>
+
+        <!-- Pause Modal -->
+        <div class="pause-modal hidden" id="pause-modal">
+          <div class="pause-content">
+            <div class="pause-badge">GAME PAUSED</div>
+            <h2 class="pause-title">CHAI BREAK! ☕</h2>
+            <p class="pause-sub">Even during fierce office dangal, a quick chai break is mandatory.</p>
+            <div class="pause-actions">
+              <button class="kombat-btn btn-primary" id="btn-pause-resume">⚔️ RESUME DANGAL</button>
+              <button class="kombat-btn btn-gold" id="btn-pause-restart">🔄 RESTART MATCH</button>
+              <button class="kombat-btn btn-blue" id="btn-pause-moves">📜 VIEW MOVES & COMBOS</button>
+              <button class="kombat-btn btn-green" id="btn-pause-sound">🔊 TOGGLE AUDIO</button>
+              <button class="kombat-btn btn-ghost" id="btn-pause-exit">🚪 QUIT TO MAIN MENU</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Move List Modal -->
+        <div class="moves-modal hidden" id="moves-modal">
+          <div class="moves-content">
+            <div class="modal-header">
+              <h3>📜 COMBOS & CORPORATE SPECIAL MOVES</h3>
+              <button class="modal-close-btn" id="btn-close-moves">✕</button>
+            </div>
+            <div class="moves-body">
+              <div class="universal-combos-box">
+                <h4>🔥 CORE FIGHTING COMBOS</h4>
+                <div class="combos-grid">
+                  <div class="combo-card">
+                    <span class="combo-keys">🥊 A + A + S</span>
+                    <strong>Standard Combo</strong>
+                    <small>Double punch followed by heavy kick.</small>
+                  </div>
+                  <div class="combo-card">
+                    <span class="combo-keys">🦵 S + S + A</span>
+                    <strong>Overtime Beatdown</strong>
+                    <small>Heavy kicks ending with a fierce punch!</small>
+                  </div>
+                  <div class="combo-card">
+                    <span class="combo-keys">⬇️ Down + A</span>
+                    <strong>Standup Uppercut</strong>
+                    <small>Crouching uppercut knocks opponents back.</small>
+                  </div>
+                  <div class="combo-card">
+                    <span class="combo-keys">🤼 D (Near Opponent)</span>
+                    <strong>Body Slam Throw</strong>
+                    <small>Unblockable throw! Punishes blocking opponents.</small>
+                  </div>
+                  <div class="combo-card">
+                    <span class="combo-keys">⚡ W (30% Meter)</span>
+                    <strong>Special Projectile Attack</strong>
+                    <small>Hurls company stationery / laser / notices!</small>
+                  </div>
+                  <div class="combo-card">
+                    <span class="combo-keys">⚡ W (100% Super)</span>
+                    <strong>ULTIMATE CORPORATE FINISHER!</strong>
+                    <small>Devastating cinematic move that crushes opponents!</small>
+                  </div>
+                </div>
+              </div>
+
+              <div class="character-moves-grid">
+                <div class="char-move-box">
+                  <h4 style="color: ${p1.themeColor}">${p1.name.toUpperCase()} (${p1.title})</h4>
+                  <div class="special-highlight">
+                    <strong>💥 Special:</strong> ${p1.specialMove.name} (${p1.specialMove.damage} DMG)
+                    <p>${p1.specialMove.description}</p>
+                  </div>
+                  <div class="ultimate-highlight">
+                    <strong>⚡ Ultimate:</strong> ${p1.ultimateMove.name} (${p1.ultimateMove.damage} DMG)
+                    <p>${p1.ultimateMove.description}</p>
+                  </div>
+                  <div class="move-table">
+                    ${p1.moves.map(m => `
+                      <div class="move-row">
+                        <span>${m.name}</span>
+                        <code>${m.input}</code>
+                        <span class="dmg">${m.damage} DMG</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <div class="char-move-box">
+                  <h4 style="color: ${p2.themeColor}">${p2.name.toUpperCase()} (${p2.title})</h4>
+                  <div class="special-highlight">
+                    <strong>💥 Special:</strong> ${p2.specialMove.name} (${p2.specialMove.damage} DMG)
+                    <p>${p2.specialMove.description}</p>
+                  </div>
+                  <div class="ultimate-highlight">
+                    <strong>⚡ Ultimate:</strong> ${p2.ultimateMove.name} (${p2.ultimateMove.damage} DMG)
+                    <p>${p2.ultimateMove.description}</p>
+                  </div>
+                  <div class="move-table">
+                    ${p2.moves.map(m => `
+                      <div class="move-row">
+                        <span>${m.name}</span>
+                        <code>${m.input}</code>
+                        <span class="dmg">${m.damage} DMG</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <button class="kombat-btn btn-ghost" id="btn-close-moves-bottom">CLOSE MOVE LIST</button>
+          </div>
         </div>
 
         <!-- Controls Popup -->
@@ -387,19 +534,19 @@ export class UIManager {
                 <h4>PLAYER 1 (KEYBOARD)</h4>
                 <p><strong>A / J:</strong> Punch (Light Jab) | <strong>Q / L:</strong> Heavy Punch</p>
                 <p><strong>S / K:</strong> Kick | <strong>Down + A:</strong> Uppercut</p>
-                <p><strong>D / U:</strong> Grab & Throw</p>
-                <p><strong>W / I:</strong> Super Move (Special Attack)</p>
-                <p><strong>W + A / W + S:</strong> ULTIMATE SUPER (100% Meter)</p>
+                <p><strong>D / U:</strong> Grab & Throw (Unblockable)</p>
+                <p><strong>W / I:</strong> Super Move (Special Attack at 30% / Ultimate at 100%)</p>
                 <p><strong>Arrows (◀ / ▶):</strong> Movement (Shift: Sprint)</p>
-                <p><strong>▲ / Space:</strong> Jump | <strong>▼:</strong> Crouch</p>
-                <p><strong>E / O:</strong> Block</p>
+                <p><strong>▲ / Space:</strong> Jump Hop | <strong>▼:</strong> Crouch</p>
+                <p><strong>E / O:</strong> Block (Blocks 80% Damage)</p>
+                <p><strong>Esc / P:</strong> Pause Game</p>
               </div>
               <div class="p2-keys">
                 <h4>📱 MOBILE ON-SCREEN CONTROLS</h4>
                 <p><strong>Left Thumb D-Pad:</strong> ◀ Left, ▶ Right, ▲ Jump, ▼ Crouch, ⚡ Sprint</p>
                 <p><strong>Right Thumb Actions:</strong></p>
-                <p>🥊 <strong>A:</strong> Punch | 🦵 <strong>S:</strong> Kick</p>
-                <p>🤼 <strong>D:</strong> Grab & Throw</p>
+                <p>🥊 <strong>A:</strong> Punch Combo | 🦵 <strong>S:</strong> Kick Combo</p>
+                <p>🤼 <strong>D:</strong> Grab & Slam Throw</p>
                 <p>⚡ <strong>W:</strong> Super Move (Fires Ultimate when 100% full!)</p>
                 <p>🛡️ <strong>BLOCK:</strong> Shield Guard</p>
               </div>
@@ -422,16 +569,58 @@ export class UIManager {
       }
     };
 
+    // HUD Utility Buttons
+    document.getElementById('btn-hud-pause').onclick = () => {
+      if (this.game && this.game.togglePause) this.game.togglePause();
+    };
+
+    document.getElementById('btn-hud-moves').onclick = () => {
+      document.getElementById('moves-modal').classList.remove('hidden');
+    };
+
+    document.getElementById('btn-close-moves').onclick = () => {
+      document.getElementById('moves-modal').classList.add('hidden');
+    };
+
+    document.getElementById('btn-close-moves-bottom').onclick = () => {
+      document.getElementById('moves-modal').classList.add('hidden');
+    };
+
     document.getElementById('btn-toggle-guide').onclick = () => {
       document.getElementById('controls-modal').classList.toggle('hidden');
     };
+
     document.getElementById('btn-close-guide').onclick = () => {
       document.getElementById('controls-modal').classList.add('hidden');
     };
+
     document.getElementById('btn-hud-sound').onclick = (e) => {
       const muted = soundFX.toggleMute();
       voiceSystem.toggleMute();
       e.target.innerText = muted ? '🔇 AUDIO OFF' : '🔊 AUDIO ON';
+    };
+
+    // Pause Modal Buttons
+    document.getElementById('btn-pause-resume').onclick = () => {
+      if (this.game && this.game.resumeMatch) this.game.resumeMatch();
+    };
+
+    document.getElementById('btn-pause-restart').onclick = () => {
+      if (this.game && this.game.restartMatch) this.game.restartMatch();
+    };
+
+    document.getElementById('btn-pause-moves').onclick = () => {
+      document.getElementById('moves-modal').classList.remove('hidden');
+    };
+
+    document.getElementById('btn-pause-sound').onclick = (e) => {
+      const muted = soundFX.toggleMute();
+      voiceSystem.toggleMute();
+      e.target.innerText = muted ? '🔇 AUDIO: OFF' : '🔊 AUDIO: ON';
+    };
+
+    document.getElementById('btn-pause-exit').onclick = () => {
+      if (this.game && this.game.quitToMenu) this.game.quitToMenu();
     };
   }
 
@@ -526,19 +715,29 @@ export class UIManager {
       else timerElem.style.color = '#facc15';
     }
 
-    // Combo Displays
+    // Low Health Danger Vignette
+    const dangerElem = document.getElementById('danger-vignette');
+    if (dangerElem) {
+      if (f1.health > 0 && f1.health < f1.maxHealth * 0.28) {
+        dangerElem.classList.add('active');
+      } else {
+        dangerElem.classList.remove('active');
+      }
+    }
+
+    // Combo Displays with glowing animations
     const comboElem = document.getElementById('combo-display');
     if (comboElem) {
       if (f1.comboCount >= 2) {
-        const text = f1.comboCount === 2 ? "2 HITS: KAAM CHALAU!" :
-                     f1.comboCount === 3 ? "3 HITS: OVERTIME BEATDOWN!" :
-                     f1.comboCount === 4 ? "4 HITS: APPRAISAL DENIED!" : "5+ HITS: FULL ESCALATION!";
-        comboElem.innerHTML = `<div class="combo-text combo-p1">${f1.comboCount} COMBO!<br><small>${text}</small></div>`;
+        const text = f1.comboCount === 2 ? "☕ 2 HITS: CHAI BREAK!" :
+                     f1.comboCount === 3 ? "💻 3 HITS: STANDUP STRIKE!" :
+                     f1.comboCount === 4 ? "⏰ 4 HITS: OVERTIME BEATDOWN!" : "🚀 5+ HITS: APPRAISAL REVOLUTION!";
+        comboElem.innerHTML = `<div class="combo-text combo-p1 combo-pop">${f1.comboCount} HITS!<br><small>${text}</small></div>`;
       } else if (f2.comboCount >= 2) {
-        const text = f2.comboCount === 2 ? "2 HITS: KAAM CHALAU!" :
-                     f2.comboCount === 3 ? "3 HITS: OVERTIME BEATDOWN!" :
-                     f2.comboCount === 4 ? "4 HITS: APPRAISAL DENIED!" : "5+ HITS: FULL ESCALATION!";
-        comboElem.innerHTML = `<div class="combo-text combo-p2">${f2.comboCount} COMBO!<br><small>${text}</small></div>`;
+        const text = f2.comboCount === 2 ? "☕ 2 HITS: CHAI BREAK!" :
+                     f2.comboCount === 3 ? "💻 3 HITS: STANDUP STRIKE!" :
+                     f2.comboCount === 4 ? "⏰ 4 HITS: OVERTIME BEATDOWN!" : "🚀 5+ HITS: APPRAISAL REVOLUTION!";
+        comboElem.innerHTML = `<div class="combo-text combo-p2 combo-pop">${f2.comboCount} HITS!<br><small>${text}</small></div>`;
       } else {
         comboElem.innerHTML = '';
       }
@@ -555,9 +754,28 @@ export class UIManager {
       subText.innerText = `"${text}"`;
       ticker.classList.add('active');
 
-      setTimeout(() => {
+      if (this.subTimer) clearTimeout(this.subTimer);
+      this.subTimer = setTimeout(() => {
         ticker.classList.remove('active');
-      }, 3500);
+      }, 3800);
+    }
+
+    // Dynamic Floating Comic Speech Bubbles
+    const bubblesLayer = document.getElementById('speech-bubbles');
+    if (bubblesLayer) {
+      const isP1 = charKey === this.selectedP1;
+      const bubble = document.createElement('div');
+      bubble.className = `speech-bubble ${isP1 ? 'bubble-p1' : 'bubble-p2'} bubble-enter`;
+      bubble.innerHTML = `
+        <span class="bubble-speaker">${speaker}</span>
+        <p class="bubble-quote">"${text}"</p>
+      `;
+      bubblesLayer.appendChild(bubble);
+
+      setTimeout(() => {
+        bubble.classList.add('bubble-leave');
+        setTimeout(() => bubble.remove(), 400);
+      }, 3200);
     }
   }
 
@@ -594,7 +812,7 @@ export class UIManager {
       soundFX.playGong();
       const isP2AI = this.gameMode !== 'twoplayer';
       const isP1AI = this.gameMode === 'ai_battle';
-      this.game.startMatch(this.selectedP1, this.selectedP2, this.selectedArena, isP1AI, isP2AI);
+      this.game.startMatch(this.selectedP1, this.selectedP2, this.selectedArena, isP1AI, isP2AI, this.selectedDifficulty);
     };
 
     document.getElementById('btn-menu-exit').onclick = () => {

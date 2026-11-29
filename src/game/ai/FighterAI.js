@@ -1,13 +1,15 @@
 // Smart Corporate Combat AI Controller
 
 export class FighterAI {
-  constructor(fighter, opponent, vfxSystem) {
+  constructor(fighter, opponent, vfxSystem, difficulty = 'normal') {
     this.fighter = fighter;
     this.opponent = opponent;
     this.vfx = vfxSystem;
+    this.difficulty = difficulty;
 
     this.decisionTimer = 0;
-    this.decisionInterval = 0.22; // Quick reactions
+    this.decisionInterval = difficulty === 'hard' ? 0.12 : difficulty === 'easy' ? 0.38 : 0.22;
+    this.blockChance = difficulty === 'hard' ? 0.85 : difficulty === 'easy' ? 0.35 : 0.65;
     this.currentAction = 'approach';
     this.tauntTimer = 0;
   }
@@ -39,12 +41,12 @@ export class FighterAI {
     // 2. Defensive reaction: If opponent is attacking and close, block or duck!
     if (this.opponent.isAttacking() && dist < 1.6) {
       const rand = Math.random();
-      if (rand < 0.65) {
+      if (rand < this.blockChance) {
         // Block
         this.fighter.block(true);
-        setTimeout(() => this.fighter.block(false), 450);
+        setTimeout(() => this.fighter.block(false), this.difficulty === 'hard' ? 320 : 450);
         return;
-      } else if (rand < 0.85) {
+      } else if (rand < 0.88) {
         // Crouch evade
         this.fighter.crouch(true);
         setTimeout(() => this.fighter.crouch(false), 350);
