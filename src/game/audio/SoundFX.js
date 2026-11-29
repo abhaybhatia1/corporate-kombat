@@ -500,6 +500,16 @@ class SoundFXEngine {
       this.musicInterval = null;
     }
   }
+
+  toggleMusic() {
+    if (this.musicPlaying) {
+      this.stopMusic();
+      return false;
+    } else {
+      this.startMusic();
+      return true;
+    }
+  }
 }
 
 export const soundFX = new SoundFXEngine();

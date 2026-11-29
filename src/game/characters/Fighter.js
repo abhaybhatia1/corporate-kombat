@@ -297,6 +297,23 @@ export class Fighter {
     voiceSystem.speak(this.characterId, this.data.signatureQuote, 3);
   }
 
+  resetForRound(xPos, facing) {
+    this.health = this.maxHealth;
+    this.isDead = false;
+    this.state = 'idle';
+    this.stateTimer = 0;
+    this.stateDuration = 0;
+    this.isBlocking = false;
+    this.comboCount = 0;
+    this.velocity.set(0, 0, 0);
+    this.position.set(xPos, 0, 0);
+    this.facing = facing;
+    this.updateFacing();
+    if (this.mesh) {
+      this.mesh.position.copy(this.position);
+    }
+  }
+
   // --- Main Update Loop ---
 
   update(delta, opponent) {

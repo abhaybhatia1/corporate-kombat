@@ -21,6 +21,17 @@ export class CombatEngine {
     this.crowdTimer = 0;
   }
 
+  resetRound() {
+    this.roundTime = 99;
+    this.isRoundOver = false;
+    this.slowMotionTimer = 0;
+    this.hitstopTimer = 0;
+    this.timeScale = 1.0;
+    this.crowdTimer = 0;
+    this.f1.resetForRound(-2.2, 1);
+    this.f2.resetForRound(2.2, -1);
+  }
+
   update(realDelta) {
     // Hitstop / Micro Impact Freeze for juicy, bone-crunching combat feel
     if (this.hitstopTimer > 0) {

@@ -23,7 +23,23 @@ export class UIManager {
     this.tournamentRound = 1;
     this.tournamentFighters = ['manager', 'employee', 'ceo', 'hr', 'teamlead', 'guard'];
 
-    // Bind subtitle callback to show comic speech bubbles
+    // Satirical Corporate Incident Ticker News
+    this.corporateMemes = [
+      "Manager raises P0 ticket: 'Excel sheet missing cell borders, EOD release blocked!'",
+      "Sensex IT crashes 520 pts after Employee sends resignation letter with 'Reply All'",
+      "Cafeteria Crisis: Samosa chutney exhausted at 4:05 PM, developer velocity drops 80%",
+      "Daily standup extended to 4th hour: 11 engineers reported sleeping on mute",
+      "CEO announces 300% growth target; cafeteria now charges ₹5 for sugar in chai",
+      "HR initiates mandatory 4-hour wellness webinar to combat meeting fatigue",
+      "Security Guard intercepts Director at Gate 3 for missing visitor pass RFID tag",
+      "Team Lead merges hotfix directly to main branch at 6:45 PM on Friday without PR review"
+    ];
+    this.memeIndex = 0;
+    this.lastMemeTime = 0;
+    this.isAlertActive = false;
+    this.alertTimer = null;
+
+    // Bind subtitle callback to show comic speech bubbles and ticker alerts
     voiceSystem.onSubtitle((speaker, text, charKey) => {
       this.showSpeechBubble(speaker, text, charKey);
     });
@@ -203,6 +219,17 @@ export class UIManager {
             </div>
           </div>
 
+          <div class="stage-cluster">
+            <span class="stage-title">ARENA:</span>
+            <div class="stage-pills">
+              ${ARENA_LIST.map(a => `
+                <button class="stage-pill ${this.selectedArena === a.id ? 'active' : ''}" data-arena="${a.id}">
+                  ${a.name}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
           <div class="difficulty-cluster">
             <span class="diff-title">AI LEVEL:</span>
             <div class="diff-buttons">
@@ -212,9 +239,14 @@ export class UIManager {
             </div>
           </div>
 
-          <button class="kombat-btn btn-primary" id="btn-confirm-chars">
-            PROCEED TO ARENA SELECT ▶
-          </button>
+          <div class="select-actions-row">
+            <button class="kombat-btn btn-primary" id="btn-fight-now">
+              ⚔️ FIGHT NOW!
+            </button>
+            <button class="kombat-btn btn-ghost" id="btn-confirm-chars">
+              ARENA DETAILS ▶
+            </button>
+          </div>
         </div>
       </div>
     `;
@@ -226,6 +258,16 @@ export class UIManager {
         const id = btn.getAttribute('data-voice');
         soundFX.ensureContext();
         voiceSystem.speak(id, CHARACTERS[id].signatureQuote, 2);
+      };
+    });
+
+    // Handle stage pill clicks
+    document.querySelectorAll('.stage-pill').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        this.selectedArena = btn.getAttribute('data-arena');
+        soundFX.playLightPunch();
+        this.renderCharacterSelect();
       };
     });
 
@@ -267,6 +309,12 @@ export class UIManager {
 
     document.getElementById('btn-back-menu').onclick = () => this.showScreen('main_menu');
     document.getElementById('btn-confirm-chars').onclick = () => this.showScreen('arena_select');
+    document.getElementById('btn-fight-now').onclick = () => {
+      soundFX.playGong();
+      const isP2AI = this.gameMode !== 'twoplayer';
+      const isP1AI = this.gameMode === 'ai_battle';
+      this.game.startMatch(this.selectedP1, this.selectedP2, this.selectedArena, isP1AI, isP2AI, this.selectedDifficulty);
+    };
   }
 
   // --- 3. Arena Select ---
@@ -338,16 +386,21 @@ export class UIManager {
               <div class="health-bar-red" id="p1-health-red"></div>
               <div class="health-bar-fill" id="p1-health-fill"></div>
             </div>
+            <div class="round-orbs p1-orbs">
+              <span class="round-orb" id="p1-orb-1"></span>
+              <span class="round-orb" id="p1-orb-2"></span>
+            </div>
             <div class="meter-bar-frame">
               <div class="meter-bar-fill" id="p1-meter-fill"></div>
               <span class="meter-label" id="p1-meter-label">SPECIAL 25%</span>
             </div>
           </div>
 
-          <!-- Center Timer -->
+          <!-- Center Timer with Embedded Pause Button -->
           <div class="timer-box">
+            <button class="timer-pause-btn" id="btn-timer-pause" title="Chai Break / Pause (Esc / P)">⏸️ PAUSE</button>
             <span class="timer-digits" id="match-timer">99</span>
-            <span class="round-indicator">ROUND 1</span>
+            <span class="round-indicator" id="round-indicator-text">ROUND 1</span>
           </div>
 
           <!-- Player 2 Bar -->
@@ -359,6 +412,10 @@ export class UIManager {
             <div class="health-bar-frame">
               <div class="health-bar-red" id="p2-health-red"></div>
               <div class="health-bar-fill" id="p2-health-fill"></div>
+            </div>
+            <div class="round-orbs p2-orbs">
+              <span class="round-orb" id="p2-orb-1"></span>
+              <span class="round-orb" id="p2-orb-2"></span>
             </div>
             <div class="meter-bar-frame">
               <div class="meter-bar-fill" id="p2-meter-fill"></div>
@@ -373,10 +430,13 @@ export class UIManager {
         <!-- Dynamic Speech Bubbles -->
         <div class="speech-bubbles-layer" id="speech-bubbles"></div>
 
-        <!-- Bottom Subtitles Ticker -->
-        <div class="subtitles-ticker" id="subtitles-ticker">
-          <span class="sub-speaker" id="sub-speaker"></span>
-          <span class="sub-text" id="sub-text"></span>
+        <!-- Satirical Live Slack / Jira War Room Ticker -->
+        <div class="slack-war-room-ticker" id="slack-ticker">
+          <div class="ticker-badge">🔴 LIVE SEV-1 WAR ROOM</div>
+          <div class="ticker-content" id="ticker-content">
+            <span class="ticker-channel">#urgent-escalations:</span>
+            <span class="ticker-headline" id="ticker-headline">${this.corporateMemes[0]}</span>
+          </div>
         </div>
 
         <!-- On-Screen Virtual Touch Controller for Mobiles -->
@@ -570,6 +630,13 @@ export class UIManager {
     };
 
     // HUD Utility Buttons
+    const timerPauseBtn = document.getElementById('btn-timer-pause');
+    if (timerPauseBtn) {
+      timerPauseBtn.onclick = () => {
+        if (this.game && this.game.togglePause) this.game.togglePause();
+      };
+    }
+
     document.getElementById('btn-hud-pause').onclick = () => {
       if (this.game && this.game.togglePause) this.game.togglePause();
     };
@@ -670,11 +737,27 @@ export class UIManager {
     });
   }
 
-  updateHUD(f1, f2, roundTime) {
+  updateHUD(f1, f2, roundTime, p1Wins = 0, p2Wins = 0, roundNum = 1) {
     // Health bars
     const p1Fill = document.getElementById('p1-health-fill');
     const p2Fill = document.getElementById('p2-health-fill');
     const timerElem = document.getElementById('match-timer');
+    const roundIndicator = document.getElementById('round-indicator-text');
+
+    if (roundIndicator) {
+      roundIndicator.innerText = `ROUND ${roundNum}`;
+    }
+
+    // Round win orbs
+    const p1Orb1 = document.getElementById('p1-orb-1');
+    const p1Orb2 = document.getElementById('p1-orb-2');
+    const p2Orb1 = document.getElementById('p2-orb-1');
+    const p2Orb2 = document.getElementById('p2-orb-2');
+
+    if (p1Orb1) p1Orb1.classList.toggle('active', p1Wins >= 1);
+    if (p1Orb2) p1Orb2.classList.toggle('active', p1Wins >= 2);
+    if (p2Orb1) p2Orb1.classList.toggle('active', p2Wins >= 1);
+    if (p2Orb2) p2Orb2.classList.toggle('active', p2Wins >= 2);
 
     if (p1Fill) {
       const p1Pct = Math.max(0, (f1.health / f1.maxHealth) * 100);
@@ -715,6 +798,15 @@ export class UIManager {
       else timerElem.style.color = '#facc15';
     }
 
+    // Rotating Satirical Slack War Room Incident News
+    const now = performance.now();
+    if (!this.isAlertActive && now - this.lastMemeTime > 5500) {
+      this.lastMemeTime = now;
+      this.memeIndex = (this.memeIndex + 1) % this.corporateMemes.length;
+      const hl = document.getElementById('ticker-headline');
+      if (hl) hl.innerText = this.corporateMemes[this.memeIndex];
+    }
+
     // Low Health Danger Vignette
     const dangerElem = document.getElementById('danger-vignette');
     if (dangerElem) {
@@ -744,21 +836,29 @@ export class UIManager {
     }
   }
 
+  triggerTickerAlert(speaker, text) {
+    const ticker = document.getElementById('slack-ticker');
+    const hl = document.getElementById('ticker-headline');
+    const ch = document.querySelector('.ticker-channel');
+    if (!ticker || !hl) return;
+
+    this.isAlertActive = true;
+    ticker.classList.add('ticker-alert');
+    if (ch) ch.innerText = `#escalations [${speaker}]:`;
+    hl.innerText = text;
+
+    if (this.alertTimer) clearTimeout(this.alertTimer);
+    this.alertTimer = setTimeout(() => {
+      this.isAlertActive = false;
+      ticker.classList.remove('ticker-alert');
+      if (ch) ch.innerText = `#urgent-escalations:`;
+      if (hl) hl.innerText = this.corporateMemes[this.memeIndex];
+    }, 3800);
+  }
+
   showSpeechBubble(speaker, text, charKey) {
-    const ticker = document.getElementById('subtitles-ticker');
-    const subSpeaker = document.getElementById('sub-speaker');
-    const subText = document.getElementById('sub-text');
-
-    if (ticker && subSpeaker && subText) {
-      subSpeaker.innerText = `${speaker}:`;
-      subText.innerText = `"${text}"`;
-      ticker.classList.add('active');
-
-      if (this.subTimer) clearTimeout(this.subTimer);
-      this.subTimer = setTimeout(() => {
-        ticker.classList.remove('active');
-      }, 3800);
-    }
+    // Dynamic Ticker Alert
+    this.triggerTickerAlert(speaker, `"${text}"`);
 
     // Dynamic Floating Comic Speech Bubbles
     const bubblesLayer = document.getElementById('speech-bubbles');
@@ -779,29 +879,97 @@ export class UIManager {
     }
   }
 
-  // --- 5. Victory Screen ---
+  // --- 5. Satirical Corporate Appraisal Memo & Debrief ---
   renderVictoryScreen(winner, loser, reason = "KNOCKOUT") {
     const winData = winner ? CHARACTERS[winner.characterId] : null;
+    const charKey = winner ? winner.characterId : 'employee';
+
+    const APPRAISAL_REPORTS = {
+      manager: {
+        verdict: "⭐⭐⭐⭐⭐ PROMOTED TO VP OF TRACKERS",
+        hrNote: "Candidate demonstrated lethal micromanagement and prompt Excel escalation. Recommended for 200% stock grant and 6 additional daily standups.",
+        loserNote: "Opponent placed on immediate 90-day PIP for failing to provide status update before getting knocked out."
+      },
+      employee: {
+        verdict: "⭐⭐⭐⭐⭐ PROMOTED TO HEAD OF APPRAISAL REVOLUTION",
+        hrNote: "Candidate successfully delivered an aggressive resignation punchline within sprint hours. All overtime demands permanently cancelled.",
+        loserNote: "Management was stunned into silence. Overtime requests for the next 2 quarters are hereby withdrawn."
+      },
+      ceo: {
+        verdict: "⭐⭐⭐⭐⭐ BOARD APPROVES 300% VALUATION GROWTH",
+        hrNote: "Company vision executed with laser-like stakeholder alignment. Free cafeteria snacks revoked to fund executive celebration dinner.",
+        loserNote: "Opponent's department budget slashed by 40% to optimize Q4 EBITDA margins."
+      },
+      hr: {
+        verdict: "⭐⭐⭐⭐⭐ CERTIFIED SUPREME COMPLIANCE ENFORCER",
+        hrNote: "All policies enforced via physical terminations. Candidate assigned 8 new mandatory POSH & GDPR modules to the entire company.",
+        loserNote: "Opponent mandated to attend 16 hours of soft skills & conflict resolution training before entering the office again."
+      },
+      teamlead: {
+        verdict: "⭐⭐⭐⭐⭐ PRODUCTION DEPLOYMENT CHAMPION",
+        hrNote: "Critical bug neutralized in prod without rollback. PR merged straight to master; code review bypassed with zero merge conflicts.",
+        loserNote: "Opponent assigned to resolve 45 SonarQube code quality warnings over the weekend."
+      },
+      guard: {
+        verdict: "⭐⭐⭐⭐⭐ HEAD OF PERIMETER DEFENSE",
+        hrNote: "Zero unauthorized visitors allowed. Opponent failed RFID badge validation and was physically evicted from campus.",
+        loserNote: "Opponent's permanent turnstile access card revoked. Must queue at Visitor Desk with Aadhaar card."
+      }
+    };
+
+    const report = APPRAISAL_REPORTS[charKey] || {
+      verdict: "⭐⭐⭐⭐⭐ EXCEEDS ALL DEADLINES",
+      hrNote: "Candidate demonstrated excellent stakeholder alignment and delivered physical impact before EOD.",
+      loserNote: "Opponent placed on 90-day PIP with 1.2% annual hike."
+    };
 
     this.container.innerHTML = `
       <div class="screen-overlay victory-overlay">
-        <div class="victory-box">
-          <div class="ko-banner">${reason}!</div>
-          <h2 class="winner-title">${winData ? winData.name.toUpperCase() : 'NO CONTEST'}</h2>
-          <h3 class="winner-subtitle">"${winData ? winData.title : 'MUTUAL TERMINATION'}"</h3>
-          <p class="winner-dept">${winData ? winData.department : ''}</p>
+        <div class="victory-memo-sheet">
+          <div class="memo-header">
+            <div class="company-logo-text">
+              <span class="corp-name">🏢 DANGAL INFOTECH GLOBAL SOLUTIONS LTD</span>
+              <span class="memo-confidential">CONFIDENTIAL · POST-MORTEM & APPRAISAL CIRCULAR</span>
+            </div>
+            <div class="memo-ref">REF: DIGS/2026/Q4-DANGAL-092</div>
+          </div>
+
+          <div class="memo-divider"></div>
+
+          <div class="ko-banner-memo">${reason === 'KNOCKOUT' ? '💥 COMPLETE KNOCKOUT!' : '⏱️ EOD TIMEOUT DECREE!'}</div>
+
+          <div class="memo-fighter-row">
+            <div class="appraisal-rating-box">
+              <span class="rating-stamp winner-stamp">${report.verdict}</span>
+              <h2 class="winner-title">${winData ? winData.name.toUpperCase() : 'NO CONTEST'}</h2>
+              <h3 class="winner-subtitle">"${winData ? winData.title : 'MUTUAL TERMINATION'}"</h3>
+              <span class="winner-dept">${winData ? winData.department : ''}</span>
+            </div>
+
+            <div class="appraisal-verdict-card">
+              <div class="verdict-label">📋 HR APPRAISAL & PERFORMANCE NOTES:</div>
+              <p class="verdict-text">${report.hrNote}</p>
+            </div>
+          </div>
 
           <div class="victory-quote-card">
-            <span class="quote-label">SIGNATURE VICTORY DIALOGUE:</span>
-            <p class="victory-quote-text">"${winData ? winData.signatureQuote : 'Meeting ended.'}"</p>
+            <span class="quote-label">📢 OFFICIAL EXIT INTERVIEW PUNCHLINE:</span>
+            <p class="victory-quote-text">"${winData ? winData.signatureQuote : 'Meeting adjourned.'}"</p>
+          </div>
+
+          <div class="memo-loser-note">
+            <span class="pip-stamp">⚠️ NOTICE FOR OPPONENT:</span> ${report.loserNote}
           </div>
 
           <div class="victory-actions">
             <button class="kombat-btn btn-primary" id="btn-rematch">
-              ⚡ REMATCH
+              ⚔️ REMATCH IN SAME CABIN
+            </button>
+            <button class="kombat-btn btn-gold" id="btn-char-select-return">
+              👔 CHANGE WARRIORS
             </button>
             <button class="kombat-btn btn-ghost" id="btn-menu-exit">
-              MAIN MENU
+              🚪 EXIT TO RECEPTION
             </button>
           </div>
         </div>
@@ -813,6 +981,10 @@ export class UIManager {
       const isP2AI = this.gameMode !== 'twoplayer';
       const isP1AI = this.gameMode === 'ai_battle';
       this.game.startMatch(this.selectedP1, this.selectedP2, this.selectedArena, isP1AI, isP2AI, this.selectedDifficulty);
+    };
+
+    document.getElementById('btn-char-select-return').onclick = () => {
+      this.showScreen('char_select');
     };
 
     document.getElementById('btn-menu-exit').onclick = () => {

@@ -48,6 +48,9 @@ class CorporateKombatGame {
     this.isPaused = false;
     this.difficulty = 'normal';
     this.currentMatchParams = null;
+    this.p1RoundWins = 0;
+    this.p2RoundWins = 0;
+    this.currentRound = 1;
 
     // Input Tracking
     this.keysPressed = {};
@@ -102,6 +105,15 @@ class CorporateKombatGame {
           this.togglePause();
           return;
         }
+      }
+
+      // Quick Audio Toggle Shortcuts (M = Toggle Music, N = Toggle All Sound)
+      if (e.code === 'KeyM' && !e.repeat) {
+        soundFX.toggleMusic();
+      }
+      if (e.code === 'KeyN' && !e.repeat) {
+        const muted = soundFX.toggleMute();
+        voiceSystem.toggleMute();
       }
 
       if (!this.isPlaying || this.isCountdown || this.isPaused) return;
@@ -378,10 +390,38 @@ class CorporateKombatGame {
     this.f1AI = isP1AI ? new FighterAI(this.f1, this.f2, this.vfx, difficulty) : null;
     this.f2AI = isP2AI ? new FighterAI(this.f2, this.f1, this.vfx, difficulty) : null;
 
-    // Reset Combat Engine
+    this.p1RoundWins = 0;
+    this.p2RoundWins = 0;
+    this.currentRound = 1;
+
+    // Reset Combat Engine with Best of 3 Rounds System
     this.combatEngine = new CombatEngine(this.f1, this.f2, this.vfx, (winner, loser, reason) => {
-      this.ui.showScreen('victory');
-      this.ui.renderVictoryScreen(winner, loser, reason);
+      if (winner === this.f1) this.p1RoundWins++;
+      else if (winner === this.f2) this.p2RoundWins++;
+
+      // Update HUD orbs immediately
+      this.ui.updateHUD(this.f1, this.f2, this.combatEngine.roundTime, this.p1RoundWins, this.p2RoundWins, this.currentRound);
+
+      if (this.p1RoundWins >= 2 || this.p2RoundWins >= 2) {
+        setTimeout(() => {
+          this.ui.showScreen('victory');
+          this.ui.renderVictoryScreen(winner, loser, reason);
+        }, 1200);
+      } else {
+        // Next Round Transition
+        this.currentRound++;
+        setTimeout(() => {
+          this.combatEngine.resetRound();
+          this.isCountdown = true;
+          soundFX.playGong();
+          const roundText = (this.p1RoundWins === 1 && this.p2RoundWins === 1) ? "FINAL ROUND... FIGHT! 🔥" : `ROUND ${this.currentRound}... FIGHT! 🥊`;
+          this.showIntroText(roundText);
+          setTimeout(() => {
+            this.hideIntroText();
+            this.isCountdown = false;
+          }, 1800);
+        }, 1900);
+      }
     });
 
     // 4. Switch UI to HUD
@@ -486,7 +526,7 @@ class CorporateKombatGame {
         // Combat updates
         if (this.combatEngine) {
           this.combatEngine.update(delta);
-          this.ui.updateHUD(this.f1, this.f2, this.combatEngine.roundTime);
+          this.ui.updateHUD(this.f1, this.f2, this.combatEngine.roundTime, this.p1RoundWins, this.p2RoundWins, this.currentRound);
         }
 
         // Push separation collision: prevents fighters from overlapping
