@@ -75,15 +75,6 @@ export class CombatEngine {
       if (this.f1.isDead || this.f2.isDead) {
         this.handleKnockout();
       }
-
-      // Dynamic periodic crowd reactions
-      this.crowdTimer += delta;
-      if (this.crowdTimer >= 9.0) {
-        this.crowdTimer = 0;
-        if (Math.random() < 0.6) {
-          voiceSystem.speakCrowd();
-        }
-      }
     }
   }
 

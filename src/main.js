@@ -436,15 +436,6 @@ class CorporateKombatGame {
   playCinematicIntro(p1Id, p2Id) {
     soundFX.playTeamsRing();
 
-    // Spoken intros
-    setTimeout(() => {
-      if (this.isCountdown) voiceSystem.speakRandom(p1Id, 'intro', 2);
-    }, 200);
-
-    setTimeout(() => {
-      if (this.isCountdown) voiceSystem.speakRandom(p2Id, 'intro', 2);
-    }, 1200);
-
     // Fast 3, 2, 1 countdown (tap anywhere or on virtual buttons to skip instantly)
     setTimeout(() => {
       if (!this.isCountdown) return;

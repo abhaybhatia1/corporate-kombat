@@ -94,25 +94,24 @@ export class UIManager {
             <span class="btn-icon">🥊</span> QUICK FIGHT
           </button>
           <button class="kombat-btn btn-accent" id="btn-feud">
-            <span class="btn-icon">🔥</span> EMPLOYEE vs MANAGER (STORY FEUD)
+            <span class="btn-icon">🔥</span> STORY FEUD
           </button>
           <button class="kombat-btn btn-gold" id="btn-tournament">
-            <span class="btn-icon">🏆</span> CORPORATE TOURNAMENT (6 FIGHTERS)
+            <span class="btn-icon">🏆</span> TOURNAMENT
           </button>
           <button class="kombat-btn btn-green" id="btn-two-player">
-            <span class="btn-icon">👥</span> 2 PLAYER MODE (SAME KEYBOARD)
+            <span class="btn-icon">👥</span> 2 PLAYER (LOCAL)
           </button>
           <button class="kombat-btn btn-purple" id="btn-ai-battle">
-            <span class="btn-icon">🤖</span> AI SPECTATOR BATTLE
+            <span class="btn-icon">🤖</span> AI SPECTATOR
           </button>
           <button class="kombat-btn btn-ghost" id="btn-settings">
-            <span class="btn-icon">⚙️</span> CONTROLS & AUDIO SETTINGS
+            <span class="btn-icon">⚙️</span> SETTINGS
           </button>
         </div>
 
         <div class="menu-footer">
-          <span>🎮 P1: A (Punch) · S (Kick) · D (Grab) · W (Super) · Arrows (Move/Jump) · E (Block)</span>
-          <span>🎮 P2: Numpad 1-6</span>
+          <span class="footer-keys">🎮 Keyboard: A/S/D/W & Arrows · Touch: Virtual Pad</span>
           <button class="mute-quick-btn" id="btn-quick-mute">🔊 SOUND: ON</button>
         </div>
       </div>
@@ -222,11 +221,19 @@ export class UIManager {
           <div class="stage-cluster">
             <span class="stage-title">ARENA:</span>
             <div class="stage-pills">
-              ${ARENA_LIST.map(a => `
-                <button class="stage-pill ${this.selectedArena === a.id ? 'active' : ''}" data-arena="${a.id}">
-                  ${a.name}
-                </button>
-              `).join('')}
+              ${ARENA_LIST.map(a => {
+                const shortNames = {
+                  it_office: "🏢 IT OFFICE",
+                  manager_cabin: "💼 CABIN",
+                  cafeteria: "☕ CAFETERIA",
+                  boardroom: "📋 BOARDROOM"
+                };
+                return `
+                  <button class="stage-pill ${this.selectedArena === a.id ? 'active' : ''}" data-arena="${a.id}">
+                    ${shortNames[a.id] || a.name}
+                  </button>
+                `;
+              }).join('')}
             </div>
           </div>
 
@@ -365,6 +372,7 @@ export class UIManager {
   renderHUD() {
     const p1 = CHARACTERS[this.selectedP1];
     const p2 = CHARACTERS[this.selectedP2];
+    const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.innerWidth <= 900;
 
     this.container.innerHTML = `
       <div class="hud-overlay">
@@ -439,8 +447,8 @@ export class UIManager {
           </div>
         </div>
 
-        <!-- On-Screen Virtual Touch Controller for Mobiles -->
-        <div class="mobile-controls-layer" id="mobile-controls">
+        <!-- On-Screen Virtual Touch Controller for Mobiles (Hidden by default on desktop) -->
+        <div class="mobile-controls-layer ${isTouchDevice ? '' : 'hidden'}" id="mobile-controls">
           <!-- Left Virtual D-Pad -->
           <div class="virtual-dpad">
             <button class="v-btn v-btn-up" id="v-btn-jump" data-action="jump" title="Jump">▲<br><span>JUMP</span></button>
@@ -468,9 +476,8 @@ export class UIManager {
           </div>
         </div>
 
-        <!-- Controls Guide & Mobile Toggle -->
+        <!-- Utility Controls (Moves, Touch, Guide, Audio) -->
         <div class="hud-bottom-controls">
-          <button class="hud-btn hud-btn-pause" id="btn-hud-pause" title="Pause Game (Esc / P)">⏸️ PAUSE</button>
           <button class="hud-btn" id="btn-hud-moves" title="View Combos & Move List">📜 MOVES</button>
           <button class="hud-btn" id="btn-toggle-touch" title="Toggle On-Screen Touch Pad">📱 TOUCH</button>
           <button class="hud-btn" id="btn-toggle-guide" title="Controls Guide">⌨️ GUIDE</button>
@@ -975,6 +982,13 @@ export class UIManager {
         </div>
       </div>
     `;
+
+    // Speak signature victory dialogue at the end when the player wins
+    if (winData) {
+      setTimeout(() => {
+        voiceSystem.speak(winData.id, winData.signatureQuote, 3);
+      }, 500);
+    }
 
     document.getElementById('btn-rematch').onclick = () => {
       soundFX.playGong();

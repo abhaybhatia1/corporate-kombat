@@ -119,7 +119,6 @@ export class Fighter {
     if (!this.canAttack()) return;
     this.startAttack('light_punch', 0.28, 28, 1.2);
     soundFX.playLightPunch();
-    voiceSystem.speakRandom(this.characterId, 'lightPunch', 1);
   }
 
   heavyPunch() {
@@ -128,11 +127,9 @@ export class Fighter {
       // Uppercut
       this.startAttack('uppercut', 0.45, 75, 4.0);
       soundFX.playHeavyPunch();
-      voiceSystem.speakRandom(this.characterId, 'heavyPunch', 1);
     } else {
       this.startAttack('heavy_punch', 0.42, 65, 3.2);
       soundFX.playHeavyPunch();
-      voiceSystem.speakRandom(this.characterId, 'heavyPunch', 1);
     }
   }
 
@@ -142,11 +139,9 @@ export class Fighter {
       // Flying Kick
       this.startAttack('flying_kick', 0.45, 68, 4.5);
       soundFX.playKick();
-      voiceSystem.speakRandom(this.characterId, 'kick', 1);
     } else {
       this.startAttack('kick', 0.38, 48, 2.5);
       soundFX.playKick();
-      voiceSystem.speakRandom(this.characterId, 'kick', 1);
     }
   }
 
@@ -160,7 +155,6 @@ export class Fighter {
       this.grabbedOpponent = opponent;
       opponent.beGrabbed(this);
       soundFX.playGrab();
-      voiceSystem.speakRandom(this.characterId, 'grab', 2);
     } else {
       // Missed grab
       this.startAttack('grab', 0.4, 0, 0);
@@ -180,7 +174,6 @@ export class Fighter {
     this.meter -= this.data.specialMove.cost;
     this.startAttack('special', 0.65, this.data.specialMove.damage, 3.8);
     soundFX.playSpecialWhoosh();
-    voiceSystem.speakRandom(this.characterId, 'special', 2);
 
     if (onSpawnProjectile) {
       setTimeout(() => {
@@ -196,7 +189,6 @@ export class Fighter {
     this.meter = 0; // Consume all super
     this.startAttack('ultimate', 1.8, this.data.ultimateMove.damage, 7.5);
     soundFX.playUltimateExplosion();
-    voiceSystem.speak(this.characterId, this.data.ultimateMove.name + "! " + this.data.signatureQuote, 3);
 
     if (onSpawnUltimateVFX) {
       setTimeout(() => {
@@ -246,7 +238,6 @@ export class Fighter {
       finalDamage *= 0.2; // 80% block damage reduction
       this.meter = Math.min(this.maxMeter, this.meter + 10); // Chip meter gain on block
       soundFX.playBlock();
-      voiceSystem.speakRandom(this.characterId, 'block', 1);
       this.velocity.x = knockbackDir * 1.5;
       return;
     }
@@ -259,14 +250,10 @@ export class Fighter {
       attacker.lastHitTime = Date.now();
     }
 
-    // Health damage voices
+    // Health damage reactions
     if (this.health <= 0) {
       this.die();
-    } else if (this.health < this.maxHealth * 0.3) {
-      voiceSystem.speakRandom(this.characterId, 'lowHealth', 1);
-      this.triggerHitReaction(knockbackDir, finalDamage);
     } else {
-      voiceSystem.speakRandom(this.characterId, 'hurt', 1);
       this.triggerHitReaction(knockbackDir, finalDamage);
     }
   }
@@ -286,7 +273,6 @@ export class Fighter {
     this.stateTimer = 0;
     this.stateDuration = 999;
     this.velocity.set(0, 0, 0);
-    voiceSystem.speak(this.characterId, this.data.defeat || "Rollback karo!", 3);
   }
 
   setVictory() {
@@ -373,7 +359,6 @@ export class Fighter {
         soundFX.playThrowSlam();
         this.grabbedOpponent.takeDamage(this.hitbox.damage, this.facing * 5, this);
         this.grabbedOpponent = null;
-        voiceSystem.speakRandom(this.characterId, 'throw', 2);
       }
 
       if (this.stateTimer >= this.stateDuration) {
@@ -464,24 +449,24 @@ export class Fighter {
 
       case 'jump': {
         b.pelvis.position.y = 1.05;
-        b.leftHipJoint.rotation.x = 0.5;
-        b.leftKnee.rotation.x = 0.7;
-        b.rightHipJoint.rotation.x = 0.4;
-        b.rightKnee.rotation.x = 0.6;
-        b.leftShoulder.rotation.x = -1.2; // Arms up
-        b.rightShoulder.rotation.x = -1.2;
+        b.leftHipJoint.rotation.x = -0.4;
+        b.leftKnee.rotation.x = 0.8;
+        b.rightHipJoint.rotation.x = -0.4;
+        b.rightKnee.rotation.x = 0.8;
+        b.leftShoulder.rotation.x = 0.8; // Arms back for balance
+        b.rightShoulder.rotation.x = 0.8;
         break;
       }
 
       case 'crouch': {
         b.pelvis.position.y = 0.72;
-        b.leftHipJoint.rotation.x = -0.7;
-        b.leftKnee.rotation.x = 1.3;
-        b.rightHipJoint.rotation.x = -0.7;
-        b.rightKnee.rotation.x = 1.3;
-        b.spine.rotation.x = 0.3;
-        b.leftShoulder.rotation.x = 0.8;
-        b.rightShoulder.rotation.x = 0.8;
+        b.leftHipJoint.rotation.x = -0.8;
+        b.leftKnee.rotation.x = 1.4;
+        b.rightHipJoint.rotation.x = -0.8;
+        b.rightKnee.rotation.x = 1.4;
+        b.spine.rotation.x = 0.25;
+        b.leftShoulder.rotation.x = 0.6;
+        b.rightShoulder.rotation.x = 0.6;
         break;
       }
 
@@ -500,8 +485,8 @@ export class Fighter {
         const progress = Math.min(1, this.stateTimer / this.stateDuration);
         const extend = Math.sin(progress * Math.PI);
         b.spine.rotation.y = extend * 0.35;
-        b.leftShoulder.rotation.x = 1.5 * extend;
-        b.leftForearm.rotation.x = 0.1 * extend;
+        b.leftShoulder.rotation.x = -1.5 * extend; // Extend forward towards opponent
+        b.leftForearm.rotation.x = -0.1 * extend;
         b.rightShoulder.rotation.x = 0.4;
         b.rightForearm.rotation.x = -1.4;
         break;
@@ -512,8 +497,8 @@ export class Fighter {
         const extend = Math.sin(progress * Math.PI);
         b.spine.rotation.y = -extend * 0.6;
         b.spine.rotation.x = extend * 0.2;
-        b.rightShoulder.rotation.x = 1.7 * extend;
-        b.rightForearm.rotation.x = 0.05 * extend;
+        b.rightShoulder.rotation.x = -1.65 * extend; // Powerful punch forward
+        b.rightForearm.rotation.x = -0.05 * extend;
         b.leftShoulder.rotation.x = 0.3;
         b.leftForearm.rotation.x = -1.2;
         break;
@@ -522,11 +507,11 @@ export class Fighter {
       case 'kick': {
         const progress = Math.min(1, this.stateTimer / this.stateDuration);
         const extend = Math.sin(progress * Math.PI);
-        b.spine.rotation.x = -extend * 0.3; // Lean back
-        b.rightHipJoint.rotation.x = extend * 1.6;
-        b.rightKnee.rotation.x = extend * 0.3;
-        b.leftShoulder.rotation.z = -extend * 0.6;
-        b.rightShoulder.rotation.z = extend * 0.6;
+        b.spine.rotation.x = -extend * 0.25; // Lean back for balance
+        b.rightHipJoint.rotation.x = -extend * 1.55; // Kick leg forward towards opponent
+        b.rightKnee.rotation.x = extend * 0.05;
+        b.leftShoulder.rotation.z = -extend * 0.5;
+        b.rightShoulder.rotation.z = extend * 0.5;
         break;
       }
 
@@ -534,37 +519,37 @@ export class Fighter {
         const progress = Math.min(1, this.stateTimer / this.stateDuration);
         const extend = Math.sin(progress * Math.PI);
         b.pelvis.position.y = 0.95 + extend * 0.25;
-        b.spine.rotation.x = -extend * 0.3;
-        b.rightShoulder.rotation.x = 2.4 * extend;
+        b.spine.rotation.x = -extend * 0.2;
+        b.rightShoulder.rotation.x = -2.2 * extend; // Uppercut swings up and forward
         b.rightForearm.rotation.x = -0.6;
         break;
       }
 
       case 'flying_kick': {
-        b.spine.rotation.x = -0.5;
-        b.rightHipJoint.rotation.x = 1.9;
-        b.rightKnee.rotation.x = 0.1;
-        b.leftHipJoint.rotation.x = -0.5;
-        b.leftKnee.rotation.x = 1.0;
-        b.leftShoulder.rotation.x = -1.0;
-        b.rightShoulder.rotation.x = -1.0;
+        b.spine.rotation.x = -0.4;
+        b.rightHipJoint.rotation.x = -1.85; // Flying kick extends forward towards opponent
+        b.rightKnee.rotation.x = 0.0;
+        b.leftHipJoint.rotation.x = 0.5; // Trailing leg bends back
+        b.leftKnee.rotation.x = 1.2;
+        b.leftShoulder.rotation.x = 0.8;
+        b.rightShoulder.rotation.x = 0.8;
         break;
       }
 
       case 'grab': {
         const progress = Math.min(1, this.stateTimer / this.stateDuration);
         const lunge = Math.sin(progress * Math.PI);
-        b.spine.rotation.x = 0.4 * lunge;
-        b.leftShoulder.rotation.set(1.3, -0.3, 0);
-        b.rightShoulder.rotation.set(1.3, 0.3, 0);
+        b.spine.rotation.x = 0.3 * lunge;
+        b.leftShoulder.rotation.set(-1.3, -0.3, 0); // Reach arms forward
+        b.rightShoulder.rotation.set(-1.3, 0.3, 0);
         break;
       }
 
       case 'throw': {
         const progress = Math.min(1, this.stateTimer / this.stateDuration);
         b.spine.rotation.x = -0.3 + progress * 0.7; // Slam down
-        b.leftShoulder.rotation.x = 2.2 - progress * 2.8;
-        b.rightShoulder.rotation.x = 2.2 - progress * 2.8;
+        b.leftShoulder.rotation.x = -2.2 + progress * 2.8;
+        b.rightShoulder.rotation.x = -2.2 + progress * 2.8;
         break;
       }
 
@@ -573,8 +558,8 @@ export class Fighter {
         const progress = Math.min(1, this.stateTimer / this.stateDuration);
         const wave = Math.sin(progress * Math.PI * 2);
         b.chest.rotation.z = wave * 0.15;
-        b.leftShoulder.rotation.set(1.4, 0.4, 0.5);
-        b.rightShoulder.rotation.set(1.4, -0.4, -0.5);
+        b.leftShoulder.rotation.set(-1.4, 0.4, 0.5); // Thrust arms forward
+        b.rightShoulder.rotation.set(-1.4, -0.4, -0.5);
         b.head.rotation.x = -0.3; // Looking epic
         break;
       }
