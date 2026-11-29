@@ -36,7 +36,7 @@ export class FighterAI {
       return;
     }
 
-    // 2. Defensive reaction: If opponent is attacking and close, block or jump!
+    // 2. Defensive reaction: If opponent is attacking and close, block or duck!
     if (this.opponent.isAttacking() && dist < 1.6) {
       const rand = Math.random();
       if (rand < 0.65) {
@@ -45,8 +45,9 @@ export class FighterAI {
         setTimeout(() => this.fighter.block(false), 450);
         return;
       } else if (rand < 0.85) {
-        // Jump evade
-        this.fighter.jump();
+        // Crouch evade
+        this.fighter.crouch(true);
+        setTimeout(() => this.fighter.crouch(false), 350);
         return;
       }
     }
@@ -82,9 +83,9 @@ export class FighterAI {
         // Close the gap with run
         this.fighter.run(toOpponentDir);
       } else if (rand < 0.8) {
-        // Jump in with flying kick
-        this.fighter.jump();
-        setTimeout(() => this.fighter.kick(), 250);
+        // Dash in with aggressive heavy strike
+        this.fighter.run(toOpponentDir);
+        setTimeout(() => this.fighter.heavyPunch(), 200);
       } else {
         this.fighter.walk(toOpponentDir);
       }

@@ -439,9 +439,12 @@ export class UIManager {
     const vButtons = document.querySelectorAll('.v-btn');
     vButtons.forEach(btn => {
       const action = btn.getAttribute('data-action');
+      let touchActive = false;
       
       const startAction = (e) => {
         if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+        touchActive = true;
         soundFX.ensureContext();
         btn.classList.add('v-pressed');
         if (this.game && this.game.handleTouchAction) {
@@ -451,19 +454,30 @@ export class UIManager {
 
       const endAction = (e) => {
         if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+        if (!touchActive) return;
+        touchActive = false;
         btn.classList.remove('v-pressed');
         if (this.game && this.game.handleTouchAction) {
           this.game.handleTouchAction(action, false);
         }
       };
 
+      // Native Touch Events
       btn.addEventListener('touchstart', startAction, { passive: false });
       btn.addEventListener('touchend', endAction, { passive: false });
       btn.addEventListener('touchcancel', endAction, { passive: false });
 
-      btn.addEventListener('mousedown', startAction);
-      btn.addEventListener('mouseup', endAction);
-      btn.addEventListener('mouseleave', endAction);
+      // Pointer / Mouse events (for desktop preview & hybrid touch screens)
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse') startAction(e);
+      });
+      btn.addEventListener('pointerup', (e) => {
+        if (e.pointerType === 'mouse') endAction(e);
+      });
+      btn.addEventListener('pointerleave', (e) => {
+        if (e.pointerType === 'mouse') endAction(e);
+      });
     });
   }
 

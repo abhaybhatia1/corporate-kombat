@@ -4,9 +4,9 @@
   "description": "CORPORATE KOMBAT: OFFICE MEIN DANGAL - 3D Indian Corporate Fighting Game",
   "type": "module",
   "scripts": {
-    "dev": "vite --host --port 5180",
+    "dev": "vite --host --port 5173",
     "build": "vite build",
-    "preview": "vite preview --port 5180"
+    "preview": "vite preview --port 5173"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^6.3.0",

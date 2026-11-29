@@ -48,6 +48,7 @@ class CorporateKombatGame {
 
     // Input Tracking
     this.keysPressed = {};
+    this.touchState = { left: false, right: false, sprint: false, crouch: false, block: false };
     this.setupInputs();
 
     // Resize Handler
@@ -193,13 +194,16 @@ class CorporateKombatGame {
   processContinuousMovement() {
     if (!this.isPlaying || this.isCountdown) return;
 
-    // P1 Continuous Movement: Arrow Keys (Left / Right) + Shift for Sprint
+    // P1 Continuous Movement: Arrow Keys (Left / Right) + Shift for Sprint OR Touch D-Pad
     if (this.f1 && !this.f1.isAI && this.f1.canMove()) {
-      const isRunning = this.keysPressed['ShiftLeft'] || this.keysPressed['ShiftRight'];
-      if (this.keysPressed['ArrowLeft']) {
+      const isRunning = this.keysPressed['ShiftLeft'] || this.keysPressed['ShiftRight'] || this.touchState.sprint;
+      const isMovingLeft = this.keysPressed['ArrowLeft'] || this.touchState.left;
+      const isMovingRight = this.keysPressed['ArrowRight'] || this.touchState.right;
+
+      if (isMovingLeft && !isMovingRight) {
         if (isRunning) this.f1.run(-1);
         else this.f1.walk(-1);
-      } else if (this.keysPressed['ArrowRight']) {
+      } else if (isMovingRight && !isMovingLeft) {
         if (isRunning) this.f1.run(1);
         else this.f1.walk(1);
       } else if (this.f1.state === 'walk' || this.f1.state === 'run') {
@@ -221,31 +225,31 @@ class CorporateKombatGame {
 
   // Mobile On-Screen Touch Action Handler
   handleTouchAction(action, isDown) {
-    if (!this.isPlaying || this.isCountdown || !this.f1 || this.f1.isDead) return;
+    // If player taps any button during countdown, skip immediately so combat starts!
+    if (this.isCountdown && isDown) {
+      this.isCountdown = false;
+      this.hideIntroText();
+    }
+
+    if (!this.isPlaying || !this.f1 || this.f1.isDead) return;
 
     switch (action) {
       case 'left':
-        if (isDown) {
-          const isSprint = this.keysPressed['ShiftLeft'] || this.keysPressed['ShiftRight'];
-          if (isSprint) this.f1.run(-1);
-          else this.f1.walk(-1);
-        } else {
+        this.touchState.left = isDown;
+        if (!isDown && !this.touchState.right && (this.f1.state === 'walk' || this.f1.state === 'run')) {
           this.f1.stopWalking();
         }
         break;
 
       case 'right':
-        if (isDown) {
-          const isSprint = this.keysPressed['ShiftLeft'] || this.keysPressed['ShiftRight'];
-          if (isSprint) this.f1.run(1);
-          else this.f1.walk(1);
-        } else {
+        this.touchState.right = isDown;
+        if (!isDown && !this.touchState.left && (this.f1.state === 'walk' || this.f1.state === 'run')) {
           this.f1.stopWalking();
         }
         break;
 
       case 'sprint':
-        this.keysPressed['ShiftLeft'] = isDown;
+        this.touchState.sprint = isDown;
         break;
 
       case 'jump':
@@ -253,6 +257,7 @@ class CorporateKombatGame {
         break;
 
       case 'crouch':
+        this.touchState.crouch = isDown;
         this.f1.crouch(isDown);
         break;
 
@@ -289,6 +294,7 @@ class CorporateKombatGame {
         break;
 
       case 'block':
+        this.touchState.block = isDown;
         this.f1.block(isDown);
         break;
     }
@@ -337,39 +343,43 @@ class CorporateKombatGame {
 
     // Spoken intros
     setTimeout(() => {
-      voiceSystem.speakRandom(p1Id, 'intro', 2);
-    }, 400);
+      if (this.isCountdown) voiceSystem.speakRandom(p1Id, 'intro', 2);
+    }, 200);
 
     setTimeout(() => {
-      voiceSystem.speakRandom(p2Id, 'intro', 2);
-    }, 2400);
+      if (this.isCountdown) voiceSystem.speakRandom(p2Id, 'intro', 2);
+    }, 1200);
 
-    // Countdown 3, 2, 1, FIGHT!
+    // Fast 3, 2, 1 countdown (tap anywhere or on virtual buttons to skip instantly)
     setTimeout(() => {
+      if (!this.isCountdown) return;
       soundFX.playCountdownBeep(false);
       this.showIntroText("3");
-    }, 4500);
+    }, 2000);
 
     setTimeout(() => {
+      if (!this.isCountdown) return;
       soundFX.playCountdownBeep(false);
       this.showIntroText("2");
-    }, 5500);
+    }, 2700);
 
     setTimeout(() => {
+      if (!this.isCountdown) return;
       soundFX.playCountdownBeep(false);
       this.showIntroText("1");
-    }, 6500);
+    }, 3400);
 
     setTimeout(() => {
+      if (!this.isCountdown) return;
       soundFX.playCountdownBeep(true);
       soundFX.playGong();
       this.showIntroText("OFFICE MEIN DANGAL... FIGHT! 🥊");
       this.isCountdown = false;
-    }, 7500);
+    }, 4100);
 
     setTimeout(() => {
       this.hideIntroText();
-    }, 9000);
+    }, 5500);
   }
 
   showIntroText(txt) {
@@ -378,9 +388,14 @@ class CorporateKombatGame {
       elem = document.createElement('div');
       elem.id = 'intro-countdown';
       elem.className = 'intro-countdown-banner';
+      elem.onclick = () => {
+        this.isCountdown = false;
+        this.hideIntroText();
+      };
+      elem.title = "Tap to fight immediately!";
       document.getElementById('ui-root').appendChild(elem);
     }
-    elem.innerText = txt;
+    elem.innerHTML = `${txt}<br><span style="font-size: 14px; opacity: 0.75; letter-spacing: 1px;">(Tap to fight!)</span>`;
     elem.style.display = 'block';
   }
 
@@ -432,14 +447,21 @@ class CorporateKombatGame {
         if (this.vfx) this.vfx.update(delta, [this.f1, this.f2]);
       }
 
-      // Dynamic cinematic camera: smooth framing between both fighters
+      // Dynamic cinematic camera: smooth framing between both fighters (responsive to portrait / landscape)
       if (this.f1 && this.f2) {
         const midX = (this.f1.position.x + this.f2.position.x) * 0.5;
         const dist = Math.abs(this.f1.position.x - this.f2.position.x);
-        const targetCamZ = Math.max(5.8, 3.8 + dist * 0.55);
+        const aspect = window.innerWidth / window.innerHeight;
+        // On portrait phones (aspect < 1.0), zoom out camera so fighters don't get cut off on left/right
+        const minZ = aspect < 1.0 ? 8.2 : 5.8;
+        const distMult = aspect < 1.0 ? 0.95 : 0.55;
+        const targetCamZ = Math.max(minZ, (aspect < 1.0 ? 5.8 : 3.8) + dist * distMult);
+        const targetCamY = aspect < 1.0 ? 1.7 : 1.4;
+
         this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, midX, 0.1);
+        this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, targetCamY, 0.1);
         this.camera.position.z = THREE.MathUtils.lerp(this.camera.position.z, targetCamZ, 0.1);
-        this.camera.lookAt(midX, 1.4, 0);
+        this.camera.lookAt(midX, aspect < 1.0 ? 1.2 : 1.4, 0);
       }
     }
 

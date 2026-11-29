@@ -88,7 +88,7 @@ export class Fighter {
   jump() {
     if (!this.canMove() || !this.isGrounded) return;
     this.isGrounded = false;
-    this.velocity.y = 7.2;
+    this.velocity.y = 4.2; // Quick, realistic low hop (no floating in air)
     this.state = 'jump';
     soundFX.playWhoosh();
   }
@@ -277,7 +277,7 @@ export class Fighter {
     this.stateDuration = 0.35;
     this.isBlocking = false;
     this.velocity.x = knockbackDir * (damage > 60 ? 4.5 : 2.5);
-    this.velocity.y = damage > 70 ? 2.5 : 0;
+    this.velocity.y = 0; // Purely horizontal knockback - never catapult into air!
   }
 
   die() {
@@ -311,23 +311,28 @@ export class Fighter {
       }
     }
 
-    // Physics Integration
-    if (!this.isGrounded) {
-      this.velocity.y -= 19.6 * delta; // Gravity
+    // Physics Integration - Strong realistic gravity & anti-flying ground clamping
+    if (this.position.y > 0 || this.velocity.y > 0) {
+      this.velocity.y -= 26.0 * delta; // Heavy corporate gravity (no floatiness)
+      this.isGrounded = false;
     }
 
     this.position.x += this.velocity.x * delta;
     this.position.y += this.velocity.y * delta;
 
+    // Hard ceiling clamp - fighters can never launch into the air
+    if (this.position.y > 0.8) {
+      this.position.y = 0.8;
+      if (this.velocity.y > 0) this.velocity.y = 0;
+    }
+
     // Ground floor clamp
     if (this.position.y <= 0) {
       this.position.y = 0;
       this.velocity.y = 0;
-      if (!this.isGrounded) {
-        this.isGrounded = true;
-        if (this.state === 'jump' || this.state === 'flying_kick') {
-          this.state = 'idle';
-        }
+      this.isGrounded = true;
+      if (this.state === 'jump' || this.state === 'flying_kick') {
+        this.state = this.isCrouching ? 'crouch' : 'idle';
       }
     }
 
