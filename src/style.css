@@ -1180,8 +1180,10 @@ body, html {
   }
 
   .hud-bottom-controls {
-    top: 52px;
-    right: 12px;
+    top: 56px;
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
     gap: 6px;
   }
 
@@ -1257,8 +1259,11 @@ body, html {
   }
 
   .hud-bottom-controls {
-    top: 48px;
-    right: 8px;
+    top: 50px;
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    gap: 4px;
   }
 
   .hud-btn {
