@@ -627,14 +627,17 @@ export class UIManager {
     // Hook up touch listeners
     this.setupTouchListeners();
 
-    document.getElementById('btn-toggle-touch').onclick = (e) => {
-      const controls = document.getElementById('mobile-controls');
-      if (controls) {
-        controls.classList.toggle('hidden');
-        const isHidden = controls.classList.contains('hidden');
-        e.target.innerText = isHidden ? '📱 TOUCH PAD: OFF' : '📱 TOUCH PAD: ON';
-      }
-    };
+    const toggleTouch = document.getElementById('btn-toggle-touch');
+    if (toggleTouch) {
+      toggleTouch.onclick = (e) => {
+        const controls = document.getElementById('mobile-controls');
+        if (controls) {
+          controls.classList.toggle('hidden');
+          const isHidden = controls.classList.contains('hidden');
+          e.target.innerText = isHidden ? '📱 TOUCH PAD: OFF' : '📱 TOUCH PAD: ON';
+        }
+      };
+    }
 
     // HUD Utility Buttons
     const timerPauseBtn = document.getElementById('btn-timer-pause');
@@ -644,58 +647,87 @@ export class UIManager {
       };
     }
 
-    document.getElementById('btn-hud-pause').onclick = () => {
-      if (this.game && this.game.togglePause) this.game.togglePause();
-    };
+    const hudMovesBtn = document.getElementById('btn-hud-moves');
+    if (hudMovesBtn) {
+      hudMovesBtn.onclick = () => {
+        document.getElementById('moves-modal')?.classList.remove('hidden');
+      };
+    }
 
-    document.getElementById('btn-hud-moves').onclick = () => {
-      document.getElementById('moves-modal').classList.remove('hidden');
-    };
+    const closeMovesBtn = document.getElementById('btn-close-moves');
+    if (closeMovesBtn) {
+      closeMovesBtn.onclick = () => {
+        document.getElementById('moves-modal')?.classList.add('hidden');
+      };
+    }
 
-    document.getElementById('btn-close-moves').onclick = () => {
-      document.getElementById('moves-modal').classList.add('hidden');
-    };
+    const closeMovesBottomBtn = document.getElementById('btn-close-moves-bottom');
+    if (closeMovesBottomBtn) {
+      closeMovesBottomBtn.onclick = () => {
+        document.getElementById('moves-modal')?.classList.add('hidden');
+      };
+    }
 
-    document.getElementById('btn-close-moves-bottom').onclick = () => {
-      document.getElementById('moves-modal').classList.add('hidden');
-    };
+    const toggleGuideBtn = document.getElementById('btn-toggle-guide');
+    if (toggleGuideBtn) {
+      toggleGuideBtn.onclick = () => {
+        document.getElementById('controls-modal')?.classList.toggle('hidden');
+      };
+    }
 
-    document.getElementById('btn-toggle-guide').onclick = () => {
-      document.getElementById('controls-modal').classList.toggle('hidden');
-    };
+    const closeGuideBtn = document.getElementById('btn-close-guide');
+    if (closeGuideBtn) {
+      closeGuideBtn.onclick = () => {
+        document.getElementById('controls-modal')?.classList.add('hidden');
+      };
+    }
 
-    document.getElementById('btn-close-guide').onclick = () => {
-      document.getElementById('controls-modal').classList.add('hidden');
-    };
-
-    document.getElementById('btn-hud-sound').onclick = (e) => {
-      const muted = soundFX.toggleMute();
-      voiceSystem.toggleMute();
-      e.target.innerText = muted ? '🔇 AUDIO OFF' : '🔊 AUDIO ON';
-    };
+    const hudSoundBtn = document.getElementById('btn-hud-sound');
+    if (hudSoundBtn) {
+      hudSoundBtn.onclick = (e) => {
+        const muted = soundFX.toggleMute();
+        voiceSystem.toggleMute();
+        e.target.innerText = muted ? '🔇 AUDIO OFF' : '🔊 AUDIO ON';
+      };
+    }
 
     // Pause Modal Buttons
-    document.getElementById('btn-pause-resume').onclick = () => {
-      if (this.game && this.game.resumeMatch) this.game.resumeMatch();
-    };
+    const pauseResumeBtn = document.getElementById('btn-pause-resume');
+    if (pauseResumeBtn) {
+      pauseResumeBtn.onclick = () => {
+        if (this.game && this.game.resumeMatch) this.game.resumeMatch();
+      };
+    }
 
-    document.getElementById('btn-pause-restart').onclick = () => {
-      if (this.game && this.game.restartMatch) this.game.restartMatch();
-    };
+    const pauseRestartBtn = document.getElementById('btn-pause-restart');
+    if (pauseRestartBtn) {
+      pauseRestartBtn.onclick = () => {
+        if (this.game && this.game.restartMatch) this.game.restartMatch();
+      };
+    }
 
-    document.getElementById('btn-pause-moves').onclick = () => {
-      document.getElementById('moves-modal').classList.remove('hidden');
-    };
+    const pauseMovesBtn = document.getElementById('btn-pause-moves');
+    if (pauseMovesBtn) {
+      pauseMovesBtn.onclick = () => {
+        document.getElementById('moves-modal')?.classList.remove('hidden');
+      };
+    }
 
-    document.getElementById('btn-pause-sound').onclick = (e) => {
-      const muted = soundFX.toggleMute();
-      voiceSystem.toggleMute();
-      e.target.innerText = muted ? '🔇 AUDIO: OFF' : '🔊 AUDIO: ON';
-    };
+    const pauseSoundBtn = document.getElementById('btn-pause-sound');
+    if (pauseSoundBtn) {
+      pauseSoundBtn.onclick = (e) => {
+        const muted = soundFX.toggleMute();
+        voiceSystem.toggleMute();
+        e.target.innerText = muted ? '🔇 AUDIO: OFF' : '🔊 AUDIO: ON';
+      };
+    }
 
-    document.getElementById('btn-pause-exit').onclick = () => {
-      if (this.game && this.game.quitToMenu) this.game.quitToMenu();
-    };
+    const pauseExitBtn = document.getElementById('btn-pause-exit');
+    if (pauseExitBtn) {
+      pauseExitBtn.onclick = () => {
+        if (this.game && this.game.quitToMenu) this.game.quitToMenu();
+      };
+    }
   }
 
   setupTouchListeners() {
@@ -703,10 +735,12 @@ export class UIManager {
     vButtons.forEach(btn => {
       const action = btn.getAttribute('data-action');
       let touchActive = false;
-      
+      let usedTouch = false;
+
       const startAction = (e) => {
         if (e.cancelable) e.preventDefault();
         e.stopPropagation();
+        if (touchActive) return;
         touchActive = true;
         soundFX.ensureContext();
         btn.classList.add('v-pressed');
@@ -727,19 +761,33 @@ export class UIManager {
       };
 
       // Native Touch Events
-      btn.addEventListener('touchstart', startAction, { passive: false });
+      btn.addEventListener('touchstart', (e) => {
+        usedTouch = true;
+        startAction(e);
+      }, { passive: false });
       btn.addEventListener('touchend', endAction, { passive: false });
       btn.addEventListener('touchcancel', endAction, { passive: false });
 
-      // Pointer / Mouse events (for desktop preview & hybrid touch screens)
+      // Pointer / Mouse events (fallback when native touch didn't fire)
       btn.addEventListener('pointerdown', (e) => {
-        if (e.pointerType === 'mouse') startAction(e);
+        if (!usedTouch) startAction(e);
       });
       btn.addEventListener('pointerup', (e) => {
-        if (e.pointerType === 'mouse') endAction(e);
+        if (!usedTouch) endAction(e);
+        usedTouch = false;
+      });
+      btn.addEventListener('pointercancel', () => {
+        if (touchActive) {
+          touchActive = false;
+          btn.classList.remove('v-pressed');
+          if (this.game && this.game.handleTouchAction) {
+            this.game.handleTouchAction(action, false);
+          }
+        }
+        usedTouch = false;
       });
       btn.addEventListener('pointerleave', (e) => {
-        if (e.pointerType === 'mouse') endAction(e);
+        if (!usedTouch) endAction(e);
       });
     });
   }

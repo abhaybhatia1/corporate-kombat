@@ -116,7 +116,22 @@ class CorporateKombatGame {
         voiceSystem.toggleMute();
       }
 
-      if (!this.isPlaying || this.isCountdown || this.isPaused) return;
+      if (!this.isPlaying || this.isPaused) return;
+
+      // Skip countdown immediately if player presses any combat or movement key
+      if (this.isCountdown) {
+        const combatKeys = [
+          'KeyA', 'KeyS', 'KeyD', 'KeyW', 'KeyQ', 'KeyE',
+          'KeyJ', 'KeyK', 'KeyL', 'KeyU', 'KeyI', 'KeyO', 'KeyC',
+          'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'
+        ];
+        if (combatKeys.includes(e.code)) {
+          this.isCountdown = false;
+          this.hideIntroText();
+        } else {
+          return;
+        }
+      }
 
       // --- PLAYER 1 CONTROLS (A = Punch, S = Kick, D = Grab & Throw, W = Super Move) ---
       if (this.f1 && !this.f1.isAI) {
@@ -436,24 +451,24 @@ class CorporateKombatGame {
   playCinematicIntro(p1Id, p2Id) {
     soundFX.playTeamsRing();
 
-    // Fast 3, 2, 1 countdown (tap anywhere or on virtual buttons to skip instantly)
+    // Snappy 3, 2, 1 countdown (any key or touch skips immediately)
     setTimeout(() => {
       if (!this.isCountdown) return;
       soundFX.playCountdownBeep(false);
       this.showIntroText("3");
-    }, 2000);
+    }, 300);
 
     setTimeout(() => {
       if (!this.isCountdown) return;
       soundFX.playCountdownBeep(false);
       this.showIntroText("2");
-    }, 2700);
+    }, 850);
 
     setTimeout(() => {
       if (!this.isCountdown) return;
       soundFX.playCountdownBeep(false);
       this.showIntroText("1");
-    }, 3400);
+    }, 1400);
 
     setTimeout(() => {
       if (!this.isCountdown) return;
@@ -461,11 +476,11 @@ class CorporateKombatGame {
       soundFX.playGong();
       this.showIntroText("OFFICE MEIN DANGAL... FIGHT! 🥊");
       this.isCountdown = false;
-    }, 4100);
+    }, 1950);
 
     setTimeout(() => {
       this.hideIntroText();
-    }, 5500);
+    }, 3100);
   }
 
   showIntroText(txt) {
